@@ -149,12 +149,27 @@ export const changePasswordUser = createAsyncThunk(
 );
 
 // ========================== DELETE ACCOUNT ==========================
+export const sendDeleteAccountOtpUser = createAsyncThunk(
+  "auth/sendDeleteAccountOtp",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/api/user/delete-account/send-otp`);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || "Could not send verification OTP");
+    }
+  }
+);
+
 export const deleteAccountUser = createAsyncThunk(
   "auth/deleteAccount",
-  async ({ currentPassword }, { rejectWithValue }) => {
+  async ({ code, reasonCategory, reasonDetail }, { rejectWithValue }) => {
     try {
       const response = await axios.post(`${API_URL}/api/user/delete-account`, {
-        currentPassword,
+        code,
+        reasonCategory,
+        reasonDetail,
+        platform: "web",
       });
       return response.data;
     } catch (error) {

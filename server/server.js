@@ -31,7 +31,7 @@ import { seedLocalitiesIfMissing } from "./utils/seedLocalities.js";
 import localityRouter from "./routes/locality.route.js";
 import { isWebPushConfigured } from "./utils/webPush.js";
 import { isMobilePushConfigured } from "./utils/mobilePush.js";
-import { ALLOWED_ORIGINS, ALLOWED_ORIGINS_LIST } from "./config/allowedOrigins.js";
+import { isOriginAllowed } from "./config/allowedOrigins.js";
 import { rejectCrossSiteMutation } from "./middlewares/csrfOrigin.js";
 
 const app = express();
@@ -57,12 +57,10 @@ app.set("etag", false);
 app.use(cookieParser()); 
 
 // 1. Allow CORS for ALL routes and ALL methods:
-const allowedOrigins = ALLOWED_ORIGINS;
-
 // Ensure CORS headers are present even on cached/early/error responses.
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && allowedOrigins.has(origin)) {
+  if (origin && isOriginAllowed(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Vary", "Origin");
@@ -73,7 +71,7 @@ app.use((req, res, next) => {
 // Handle preflight early (Vercel/edge can be picky about 204 + headers)
 app.options(/^.*$/, (req, res) => {
   const origin = req.headers.origin;
-  if (origin && allowedOrigins.has(origin)) {
+  if (origin && isOriginAllowed(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Vary", "Origin");
@@ -92,7 +90,7 @@ app.use(
   cors({
     origin(origin, cb) {
       // allow non-browser clients (no origin) and allowed browser origins
-      if (!origin || allowedOrigins.has(origin)) return cb(null, true);
+      if (!origin || isOriginAllowed(origin)) return cb(null, true);
       return cb(new Error("Not allowed by CORS"));
     },
     credentials: true,
@@ -173,7 +171,10 @@ if (!isVercel) {
       const httpServer = http.createServer(app);
       const io = new Server(httpServer, {
         cors: {
-          origin: ALLOWED_ORIGINS_LIST,
+          origin(origin, cb) {
+            if (!origin || isOriginAllowed(origin)) return cb(null, true);
+            return cb(new Error("Not allowed by CORS"));
+          },
           credentials: true,
         },
       });

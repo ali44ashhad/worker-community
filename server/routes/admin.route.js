@@ -21,7 +21,9 @@ import {
     updateCategoryStatusAdmin,
     getSecretaries,
     updateSecretaryDetails,
-    createSecretary
+    createSecretary,
+    getAccountDeletionReasons,
+    deleteAccountDeletionReason
 } from "../controllers/admin.controller.js";
 import {
     listAllAdmin,
@@ -245,5 +247,8 @@ router.patch(
     isAdmin,
     updateBusinessCategoryStatusAdmin
 );
+
+router.get("/deletion-reasons", protect, isAdmin, getAccountDeletionReasons);
+router.delete("/deletion-reasons/:id", protect, isAdmin, deleteAccountDeletionReason);
 
 export default router;

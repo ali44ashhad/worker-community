@@ -117,6 +117,12 @@ const userSchema = new Schema({
         type: Boolean,
         default: true,
     },
+    /** Number of times user clicked "Remind me later" on profile completion prompt (locks at 3). */
+    profilePromptSkipCount: {
+        type: Number,
+        default: 0,
+        min: 0,
+    },
     profileImage: {
         type: String,
         default: ""

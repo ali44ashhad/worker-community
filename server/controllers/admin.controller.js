@@ -1,4 +1,5 @@
 import User from "../models/user.model.js";
+import AccountDeletionReason from "../models/accountDeletionReason.model.js";
 import bcrypt from "bcrypt";
 import ProviderProfile from "../models/providerProfile.model.js";
 import ServiceOffering from "../models/serviceOffering.model.js";
@@ -1542,6 +1543,63 @@ const createSecretary = async (req, res) => {
     }
 };
 
+const getAccountDeletionReasons = async (req, res) => {
+    try {
+        const limit = Math.min(Number(req.query?.limit) || 100, 300);
+        const [reasons, summary] = await Promise.all([
+            AccountDeletionReason.find()
+                .sort({ deletedAt: -1 })
+                .limit(limit)
+                .lean(),
+            AccountDeletionReason.aggregate([
+                { $group: { _id: "$reasonCategory", count: { $sum: 1 } } },
+                { $sort: { count: -1 } },
+            ]),
+        ]);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                reasons,
+                summary: summary.map((item) => ({
+                    category: item._id || "Other",
+                    count: item.count,
+                })),
+                total: reasons.length,
+            },
+        });
+    } catch (error) {
+        console.error("Error in getAccountDeletionReasons:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to load account deletion reasons.",
+        });
+    }
+};
+
+const deleteAccountDeletionReason = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const deleted = await AccountDeletionReason.findByIdAndDelete(id);
+        if (!deleted) {
+            return res.status(404).json({
+                success: false,
+                message: "Deletion reason record not found.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: "Deletion reason record removed.",
+        });
+    } catch (error) {
+        console.error("Error in deleteAccountDeletionReason:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to delete record.",
+        });
+    }
+};
+
 export { 
     getAdminDashboardStats,
     getAllProviders,
@@ -1564,5 +1622,7 @@ export {
     updateCategoryStatusAdmin,
     getSecretaries,
     updateSecretaryDetails,
-    createSecretary
+    createSecretary,
+    getAccountDeletionReasons,
+    deleteAccountDeletionReason
 };
