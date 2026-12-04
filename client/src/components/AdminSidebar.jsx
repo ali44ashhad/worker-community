@@ -20,6 +20,7 @@ import {
   Store,
   Megaphone,
   MapPinned,
+  UserX,
 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutUser } from '../features/authSlice';
@@ -41,6 +42,7 @@ const menuItems = [
   { icon: Users, label: 'User Mgmt', path: '/admin/users' },
   { icon: ClipboardList, label: 'Secretary Mgmt', path: '/admin/secretaries' },
   { icon: MessageCircle, label: 'Community Mgmt', path: '/admin/communities' },
+  { icon: UserX, label: 'Deletion Reasons', path: '/admin/deletion-reasons' },
   { icon: User, label: 'Update Profile', path: '/admin/update-profile' },
   { icon: Home, label: 'Home Page', path: '/' },
 ];

@@ -77,6 +77,7 @@ import CommunityLocalBusinessDetail from './pages/community/CommunityLocalBusine
 import CommunityEmergencyContacts from './pages/community/CommunityEmergencyContacts'
 import CommunityDirectory from './pages/community/CommunityDirectory'
 import AdminBusinessCategories from './pages/admin/AdminBusinessCategories'
+import AdminDeletionReasons from './pages/admin/AdminDeletionReasons'
 import MemberProtectedRoute from './components/MemberProtectedRoute'
 import ProviderAwareLayout from './components/ProviderAwareLayout'
 import { fetchCommunityFeatures, clearCommunityFeatures } from './features/communitySlice'
@@ -414,6 +415,7 @@ const App = () => {
           <Route path="users" element={<UserManagement />} />
           <Route path="secretaries" element={<SecretaryManagement />} />
           <Route path="communities" element={<CommunityMgmt />} />
+          <Route path="deletion-reasons" element={<AdminDeletionReasons />} />
           <Route path="update-profile" element={<UpdateProfile />} />
           <Route path="*" element={<NotFound />} />
         </Route>

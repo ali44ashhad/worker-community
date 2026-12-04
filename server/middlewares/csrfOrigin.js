@@ -1,4 +1,4 @@
-import { ALLOWED_ORIGINS } from "../config/allowedOrigins.js";
+import { isOriginAllowed } from "../config/allowedOrigins.js";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -19,7 +19,7 @@ export function rejectCrossSiteMutation(req, res, next) {
 
     const origin = req.headers.origin;
     if (!origin) return next();
-    if (ALLOWED_ORIGINS.has(origin)) return next();
+    if (isOriginAllowed(origin)) return next();
 
     return res.status(403).json({
         success: false,
