@@ -18,6 +18,33 @@ export const signupUser = createAsyncThunk(
   }
 );
 
+export const signupWithPhoneOtp = createAsyncThunk(
+  "auth/signupWithPhoneOtp",
+  async ({ phoneNumber, code }, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/api/user/signup/verify-otp`, {
+        phoneNumber,
+        code,
+      });
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || "Signup failed");
+    }
+  }
+);
+
+export const completeProfile = createAsyncThunk(
+  "auth/completeProfile",
+  async (payload, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/api/user/complete-profile`, payload);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || "Could not save profile");
+    }
+  }
+);
+
 // ========================== LOGIN WITH PHONE OTP ==========================
 export const loginWithPhoneOtp = createAsyncThunk(
   "auth/loginWithPhoneOtp",
@@ -169,6 +196,30 @@ const authSlice = createSlice({
       .addCase(signupUser.rejected, (state, action) => {
         state.isLoading = false;
         state.user = null;
+        state.error = action.payload;
+      })
+      .addCase(signupWithPhoneOtp.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(signupWithPhoneOtp.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload.user;
+      })
+      .addCase(signupWithPhoneOtp.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload;
+      })
+      .addCase(completeProfile.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(completeProfile.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload.user;
+      })
+      .addCase(completeProfile.rejected, (state, action) => {
+        state.isLoading = false;
         state.error = action.payload;
       })
 

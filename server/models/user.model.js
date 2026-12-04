@@ -112,6 +112,11 @@ const userSchema = new Schema({
         type: Boolean,
         default: true
     },
+    /** False for phone-only signups until name, email, community, and flat are filled. */
+    profileCompleted: {
+        type: Boolean,
+        default: true,
+    },
     profileImage: {
         type: String,
         default: ""

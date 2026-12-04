@@ -80,12 +80,7 @@ const Login = () => {
   };
 
   const handleSignupSuccess = (data) => {
-    const accountStatus = data?.user?.accountStatus || 'approved';
-    if (accountStatus === 'pending' || accountStatus === 'rejected') {
-      navigate('/pending-approval');
-    } else {
-      navigate('/');
-    }
+    navigateAfterLogin(data?.user);
   };
 
   const goBackToChoice = () => {

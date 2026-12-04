@@ -6,6 +6,7 @@ import { logoutUser } from '../features/authSlice';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import CustomerSidebar from '../components/CustomerSidebar';
+import CompleteProfileModal from '../components/CompleteProfileModal';
 import ProfileAvatar from '../components/ProfileAvatar';
 import { getFullName } from '../utils/userHelpers';
 import { formatCommunDisplayName } from '../utils/communName';
@@ -18,6 +19,18 @@ const CustomerLayout = ({ children }) => {
   const dispatch = useDispatch();
   const user = useSelector((state) => state.auth.user);
   const dropdownRef = useRef(null);
+  const [profilePromptOpen, setProfilePromptOpen] = useState(false);
+
+  // Auto-open the profile popup only once per browser session. Navigating to
+  // /contact (or any route outside this layout) remounts the layout, which
+  // must not bring the popup back.
+  useEffect(() => {
+    if (user?.profileCompleted !== false || !user?._id) return;
+    const key = `commun-profile-prompt-shown:${user._id}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    setProfilePromptOpen(true);
+  }, [user?.profileCompleted, user?._id]);
 
   useEffect(() => {
     const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
@@ -159,6 +172,7 @@ const CustomerLayout = ({ children }) => {
 
         <div className="min-h-screen">{children}</div>
       </main>
+      <CompleteProfileModal open={profilePromptOpen} onClose={() => setProfilePromptOpen(false)} />
     </div>
   );
 };

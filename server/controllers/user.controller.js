@@ -253,19 +253,47 @@ const verifySignupOtp = async (req, res) => {
             });
         }
 
-        const phoneVerificationToken = jwt.sign(
-            { phoneNumber: phoneDigits, purpose: "signup" },
-            process.env.JWT_SECRET,
-            { expiresIn: "15m" }
-        );
+        const existing = await User.findOne({ phoneNumber: phoneDigits });
+        if (existing) {
+            return res.status(409).json({
+                success: false,
+                message: "This phone number is already registered.",
+            });
+        }
 
-        return res.status(200).json({
+        const placeholderPassword = crypto.randomBytes(24).toString("hex");
+        const hashedPassword = await bcrypt.hash(placeholderPassword, 10);
+        const user = await User.create({
+            firstName: "Member",
+            lastName: phoneDigits.slice(-4),
+            email: `u${phoneDigits}@phone.commun.in`,
+            password: hashedPassword,
+            phoneNumber: phoneDigits,
+            communityCommunName: "",
+            accountStatus: "approved",
+            role: "customer",
+            flatNumber: "",
+            isPublicMember: true,
+            profileCompleted: false,
+        });
+
+        generateToken(user._id, res);
+        user.password = undefined;
+
+        return res.status(201).json({
             success: true,
-            message: "Phone number verified.",
-            data: { phoneVerificationToken },
+            message: "Account created. Please complete your profile.",
+            needsProfileCompletion: true,
+            user,
         });
     } catch (error) {
         console.error("verifySignupOtp:", error?.message || error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "This phone number is already registered.",
+            });
+        }
         return res.status(500).json({
             success: false,
             message: "Could not verify OTP. Please try again.",
@@ -540,6 +568,7 @@ const register = async (req, res) => {
             flatNumber: flatNo,
             addressLine1: flatNumber ? String(addressLine1 || "").trim() : "",
             isPublicMember: isOtherCommunity,
+            profileCompleted: true,
         };
 
         if (isOtherCommunity) {
@@ -816,6 +845,158 @@ const joinCommunity = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Could not join community.",
+        });
+    }
+};
+
+const completeProfile = async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+        if (user.profileCompleted) {
+            return res.status(400).json({
+                success: false,
+                message: "Your profile is already complete.",
+            });
+        }
+
+        const {
+            firstName,
+            lastName,
+            email,
+            password,
+            flatNumber,
+            communityCommunName,
+            requestedCommunityName,
+            otherCommunityName,
+        } = req.body || {};
+
+        const flatNo = String(flatNumber || "").trim();
+        const rawOtherCommunity = String(requestedCommunityName || otherCommunityName || "").trim();
+        const isOtherCommunity =
+            String(communityCommunName || "").trim().toLowerCase() === "__other__" ||
+            (!communityCommunName && rawOtherCommunity);
+
+        if (!String(firstName || "").trim() || !String(lastName || "").trim() || !email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: "Name, email, and password are required.",
+            });
+        }
+        if (!flatNo) {
+            return res.status(400).json({ success: false, message: "Flat number is required." });
+        }
+        if (!isOtherCommunity && !String(communityCommunName || "").trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select your Commun community.",
+            });
+        }
+        if (isOtherCommunity && !rawOtherCommunity) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter your community name.",
+            });
+        }
+        if (String(password).length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password should be at least 8 characters",
+            });
+        }
+
+        const emailNorm = String(email).trim().toLowerCase();
+        const emailTaken = await User.findOne({ email: emailNorm, _id: { $ne: user._id } });
+        if (emailTaken) {
+            return res.status(409).json({
+                success: false,
+                message: "Email is already registered",
+            });
+        }
+
+        let cn = "";
+        let secretaryForCommunity = null;
+        if (!isOtherCommunity) {
+            cn = normalizeCommunName(communityCommunName);
+            if (!isValidCommunName(cn)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Commun community selection.",
+                });
+            }
+            secretaryForCommunity = await User.findOne({
+                role: "secretary",
+                isActive: true,
+                communName: cn,
+            });
+            if (!secretaryForCommunity) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please choose a valid Commun community from the list.",
+                });
+            }
+        }
+
+        user.firstName = String(firstName).trim();
+        user.lastName = String(lastName).trim();
+        user.email = emailNorm;
+        user.password = await bcrypt.hash(String(password), 10);
+        user.passwordChangedAt = new Date();
+        user.flatNumber = flatNo;
+        user.communityCommunName = cn;
+        user.isPublicMember = isOtherCommunity;
+        user.accountStatus = isOtherCommunity ? "approved" : "pending";
+        user.requestedCommunityName = isOtherCommunity ? rawOtherCommunity : "";
+        user.profileCompleted = true;
+        await user.save();
+
+        generateToken(user._id, res);
+
+        if (!isOtherCommunity && secretaryForCommunity?.email) {
+            try {
+                const memberName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+                await sendSecretaryNewSignupEmail({
+                    toEmail: String(secretaryForCommunity.email).trim().toLowerCase(),
+                    communityCommunName: cn,
+                    memberName: memberName || "New member",
+                    memberEmail: user.email,
+                    memberPhone: user.phoneNumber,
+                });
+            } catch (mailError) {
+                console.error("Secretary signup notification email failed:", mailError?.message || mailError);
+            }
+            try {
+                const memberName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
+                await notifySecretaryNewRegistration({
+                    communityCommunName: cn,
+                    memberName: memberName || "New member",
+                });
+            } catch (pushError) {
+                console.error("Secretary signup push failed:", pushError?.message || pushError);
+            }
+        }
+
+        user.password = undefined;
+        return res.status(200).json({
+            success: true,
+            message: isOtherCommunity
+                ? "Profile saved. Welcome to CommuN!"
+                : "Profile saved. A secretary will review your registration shortly.",
+            user,
+        });
+    } catch (error) {
+        console.error("completeProfile:", error?.message || error);
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "That email is already in use.",
+            });
+        }
+        return res.status(500).json({
+            success: false,
+            message: "Could not save your profile. Please try again.",
         });
     }
 };
@@ -1372,6 +1553,7 @@ export {
     sendLoginOtp,
     verifyLoginOtp,
     register,
+    completeProfile,
     login,
     logout,
     checkAuth,

@@ -4,6 +4,7 @@ import {
     login, 
     logout, 
     register,
+    completeProfile,
     listSignupCommunities,
     sendSignupOtp,
     verifySignupOtp,
@@ -54,6 +55,7 @@ userRouter.post('/signup/verify-otp', otpVerifyLimit, verifySignupOtp);
 userRouter.post('/login/send-otp', otpSendLimit, sendLoginOtp);
 userRouter.post('/login/verify-otp', otpVerifyLimit, verifyLoginOtp);
 userRouter.post('/register', registerLimit, register);
+userRouter.post('/complete-profile', protect, completeProfile);
 userRouter.post('/login', loginLimit, login);
 userRouter.post('/logout', logout);
 userRouter.get('/check-auth', protect, checkAuth);
