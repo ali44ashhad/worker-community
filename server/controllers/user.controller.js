@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import User from "../models/user.model.js";
+import AccountDeletionReason from "../models/accountDeletionReason.model.js";
 import ServiceOffering from '../models/serviceOffering.model.js';
 import crypto from "crypto";
 import {
@@ -275,6 +276,7 @@ const verifySignupOtp = async (req, res) => {
             flatNumber: "",
             isPublicMember: true,
             profileCompleted: false,
+            profilePromptSkipCount: 0,
         });
 
         generateToken(user._id, res);
@@ -950,6 +952,7 @@ const completeProfile = async (req, res) => {
         user.accountStatus = isOtherCommunity ? "approved" : "pending";
         user.requestedCommunityName = isOtherCommunity ? rawOtherCommunity : "";
         user.profileCompleted = true;
+        user.profilePromptSkipCount = 0;
         await user.save();
 
         generateToken(user._id, res);
@@ -1120,6 +1123,86 @@ const changePassword = async (req, res) => {
     }
 };
 
+const skipProfilePrompt = async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+        if (user.profileCompleted) {
+            return res.status(200).json({
+                success: true,
+                profilePromptSkipCount: 0,
+                mustCompleteProfile: false,
+                user,
+            });
+        }
+
+        const currentCount = Number(user.profilePromptSkipCount) || 0;
+        user.profilePromptSkipCount = Math.min(currentCount + 1, 4);
+        await user.save();
+        user.password = undefined;
+
+        return res.status(200).json({
+            success: true,
+            profilePromptSkipCount: user.profilePromptSkipCount,
+            mustCompleteProfile: user.profilePromptSkipCount >= 3,
+            user,
+        });
+    } catch (error) {
+        console.error("skipProfilePrompt:", error?.message || error);
+        return res.status(500).json({
+            success: false,
+            message: "Could not update reminder count.",
+        });
+    }
+};
+
+const sendDeleteAccountOtp = async (req, res) => {
+    try {
+        const role = req.user?.role;
+        if (role === "secretary" || role === "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Secretary and admin accounts cannot be deleted from the app.",
+            });
+        }
+        if (!["customer", "provider"].includes(role)) {
+            return res.status(403).json({
+                success: false,
+                message: "This account cannot be deleted.",
+            });
+        }
+
+        const user = await User.findById(req.user._id).select("phoneNumber role isActive");
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
+
+        const phoneDigits = normalizePhoneDigits(user.phoneNumber);
+        if (phoneDigits.length !== 10) {
+            return res.status(400).json({
+                success: false,
+                message: "No valid mobile number is linked to this account.",
+            });
+        }
+
+        await sendPhoneOtp(phoneDigits);
+
+        return res.status(200).json({
+            success: true,
+            message: "OTP sent to your registered mobile number.",
+            maskedPhone: `XXXXXX${phoneDigits.slice(-4)}`,
+        });
+    } catch (error) {
+        console.error("Error in sendDeleteAccountOtp:", error?.message || error);
+        return res.status(500).json({
+            success: false,
+            message: "Could not send verification OTP. Please try again.",
+        });
+    }
+};
+
 const deleteAccount = async (req, res) => {
     try {
         const role = req.user?.role;
@@ -1136,11 +1219,11 @@ const deleteAccount = async (req, res) => {
             });
         }
 
-        const currentPassword = String(req.body?.currentPassword || "").trim();
-        if (!currentPassword) {
+        const code = String(req.body?.code || "").trim();
+        if (!code || code.length < 4) {
             return res.status(400).json({
                 success: false,
-                message: "Please enter your password to confirm.",
+                message: "Please enter the OTP sent to your registered mobile number.",
             });
         }
 
@@ -1149,13 +1232,50 @@ const deleteAccount = async (req, res) => {
             return res.status(404).json({ success: false, message: "User not found" });
         }
 
-        const passwordMatches = await bcrypt.compare(currentPassword, String(user.password || ""));
-        if (!passwordMatches) {
+        const phoneDigits = normalizePhoneDigits(user.phoneNumber);
+        if (phoneDigits.length !== 10) {
             return res.status(400).json({
                 success: false,
-                message: "Password is incorrect",
+                message: "No valid mobile number is linked to this account.",
             });
         }
+
+        const approved = await verifyPhoneOtp(phoneDigits, code);
+        if (!approved) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or expired OTP.",
+            });
+        }
+
+        const reasonCategory = String(req.body?.reasonCategory || "").trim() || "No reason specified";
+        const reasonDetail = String(req.body?.reasonDetail || "").trim().slice(0, 500);
+        const rawPlatform = String(req.body?.platform || "").trim().toLowerCase();
+        const platform = ["mobile", "web"].includes(rawPlatform) ? rawPlatform : "unknown";
+
+        const place = String(
+            user.city ||
+            user.addressLine1 ||
+            req.headers["x-vercel-ip-city"] ||
+            ""
+        ).trim();
+        const region = String(
+            user.state ||
+            req.headers["x-vercel-ip-country-region"] ||
+            req.headers["x-vercel-ip-country"] ||
+            ""
+        ).trim();
+
+        await AccountDeletionReason.create({
+            reasonCategory,
+            reasonDetail,
+            phoneNumber: phoneDigits,
+            place,
+            region,
+            role: user.role === "provider" ? "provider" : "customer",
+            communityName: user.communityCommunName || user.requestedCommunityName || "",
+            platform,
+        });
 
         await deleteCustomerOrProviderAccount(user);
         clearAuthCookies(res);
@@ -1554,6 +1674,7 @@ export {
     verifyLoginOtp,
     register,
     completeProfile,
+    skipProfilePrompt,
     login,
     logout,
     checkAuth,
@@ -1566,6 +1687,7 @@ export {
     joinCommunity,
     updateUserProfile,
     changePassword,
+    sendDeleteAccountOtp,
     deleteAccount,
     forgotPassword,
     resetPassword

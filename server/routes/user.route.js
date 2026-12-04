@@ -5,6 +5,7 @@ import {
     logout, 
     register,
     completeProfile,
+    skipProfilePrompt,
     listSignupCommunities,
     sendSignupOtp,
     verifySignupOtp,
@@ -18,6 +19,7 @@ import {
     deleteMemberCommunityEvent,
     updateUserProfile, 
     changePassword,
+    sendDeleteAccountOtp,
     deleteAccount,
     forgotPassword,
     resetPassword,
@@ -38,6 +40,8 @@ const resetLimit = rateLimit({ windowMs: FIFTEEN_MIN, max: 10 });
 const registerLimit = rateLimit({ windowMs: ONE_HOUR, max: 8 });
 const otpSendLimit = rateLimit({ windowMs: TEN_MIN, max: 5, keyExtra: phoneKey });
 const otpVerifyLimit = rateLimit({ windowMs: FIFTEEN_MIN, max: 8, keyExtra: phoneKey });
+const deleteOtpSendLimit = rateLimit({ windowMs: TEN_MIN, max: 5 });
+const deleteOtpVerifyLimit = rateLimit({ windowMs: FIFTEEN_MIN, max: 8 });
 import {
     getInboxCounts,
     getInboxNotifications,
@@ -56,6 +60,7 @@ userRouter.post('/login/send-otp', otpSendLimit, sendLoginOtp);
 userRouter.post('/login/verify-otp', otpVerifyLimit, verifyLoginOtp);
 userRouter.post('/register', registerLimit, register);
 userRouter.post('/complete-profile', protect, completeProfile);
+userRouter.post('/skip-profile-prompt', protect, skipProfilePrompt);
 userRouter.post('/login', loginLimit, login);
 userRouter.post('/logout', logout);
 userRouter.get('/check-auth', protect, checkAuth);
@@ -73,7 +78,8 @@ userRouter.put(
 );
 
 userRouter.put("/change-password", protect, changePassword);
-userRouter.post("/delete-account", protect, deleteAccount);
+userRouter.post("/delete-account/send-otp", protect, deleteOtpSendLimit, sendDeleteAccountOtp);
+userRouter.post("/delete-account", protect, deleteOtpVerifyLimit, deleteAccount);
 userRouter.post("/join-community", protect, joinCommunity);
 userRouter.post("/forgot-password", forgotLimit, forgotPassword);
 userRouter.post("/reset-password/:token", resetLimit, resetPassword);

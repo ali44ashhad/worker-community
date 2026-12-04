@@ -19,7 +19,15 @@ import {
   AlertTriangle,
   Trash2,
 } from 'lucide-react';
-import { changePasswordUser, joinCommunity, updateProfile, deleteAccountUser } from '../features/authSlice';
+import { changePasswordUser, joinCommunity, updateProfile, sendDeleteAccountOtpUser, deleteAccountUser } from '../features/authSlice';
+
+const DELETION_REASONS = [
+  'Not finding relevant services',
+  'Privacy or data concerns',
+  'Moving to another locality',
+  'Too many notifications',
+  'Other',
+];
 import { getMyProviderProfile, updateMyProviderBio } from '../features/providerSlice';
 import { toast } from 'react-hot-toast';
 import { getApiBase } from '../utils/apiBase';
@@ -139,9 +147,14 @@ const UpdateProfile = () => {
     confirm: false,
   });
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteReasonCategory, setDeleteReasonCategory] = useState(DELETION_REASONS[0]);
+  const [deleteReasonDetail, setDeleteReasonDetail] = useState('');
+  const [deleteOtpSent, setDeleteOtpSent] = useState(false);
+  const [deleteOtpCode, setDeleteOtpCode] = useState('');
+  const [deleteMaskedPhone, setDeleteMaskedPhone] = useState('');
+  const [deleteResendSeconds, setDeleteResendSeconds] = useState(0);
+  const [isSendingDeleteOtp, setIsSendingDeleteOtp] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [showDeletePassword, setShowDeletePassword] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const fileInputRef = useRef(null);
   const canDeleteAccount = user?.role === 'customer' || user?.role === 'provider';
@@ -299,19 +312,48 @@ const UpdateProfile = () => {
     }
   };
 
+  useEffect(() => {
+    if (deleteResendSeconds <= 0) return;
+    const t = setTimeout(() => setDeleteResendSeconds((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [deleteResendSeconds]);
+
   const closeDeleteModal = () => {
-    if (isDeletingAccount) return;
+    if (isDeletingAccount || isSendingDeleteOtp) return;
     setShowDeleteModal(false);
-    setDeletePassword('');
+    setDeleteReasonCategory(DELETION_REASONS[0]);
+    setDeleteReasonDetail('');
+    setDeleteOtpSent(false);
+    setDeleteOtpCode('');
+    setDeleteMaskedPhone('');
+    setDeleteResendSeconds(0);
     setDeleteConfirmText('');
-    setShowDeletePassword(false);
+  };
+
+  const handleSendDeleteOtp = async () => {
+    setIsSendingDeleteOtp(true);
+    try {
+      const data = await dispatch(sendDeleteAccountOtpUser()).unwrap();
+      setDeleteOtpSent(true);
+      if (data?.maskedPhone) setDeleteMaskedPhone(`+91 ${data.maskedPhone}`);
+      setDeleteResendSeconds(30);
+      toast.success(data?.message || 'OTP sent to your registered mobile number.');
+    } catch (error) {
+      toast.error(error || 'Could not send verification OTP.');
+    } finally {
+      setIsSendingDeleteOtp(false);
+    }
   };
 
   const handleDeleteAccount = async (e) => {
     e.preventDefault();
-    const currentPassword = String(deletePassword || '').trim();
-    if (!currentPassword) {
-      toast.error('Enter your password to delete your account.');
+    if (!deleteOtpSent) {
+      toast.error('Please request a verification OTP first.');
+      return;
+    }
+    const code = String(deleteOtpCode || '').trim();
+    if (code.length < 4) {
+      toast.error('Enter the OTP sent to your registered mobile number.');
       return;
     }
     if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
@@ -321,7 +363,13 @@ const UpdateProfile = () => {
 
     setIsDeletingAccount(true);
     try {
-      const data = await dispatch(deleteAccountUser({ currentPassword })).unwrap();
+      const data = await dispatch(
+        deleteAccountUser({
+          code,
+          reasonCategory: deleteReasonCategory,
+          reasonDetail: deleteReasonDetail.trim(),
+        })
+      ).unwrap();
       toast.success(data?.message || 'Your account has been deleted.');
       navigate('/', { replace: true });
     } catch (error) {
@@ -936,7 +984,7 @@ const UpdateProfile = () => {
               <div>
                 <h3 className="text-lg font-semibold text-red-700">Delete account?</h3>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  You will be signed out immediately. Secretary and admin accounts cannot use this option.
+                  Verify your registered mobile number via OTP to permanently delete your account. Secretary and admin accounts cannot use this option.
                 </p>
               </div>
               <button
@@ -944,51 +992,151 @@ const UpdateProfile = () => {
                 onClick={closeDeleteModal}
                 className="rounded-lg p-1 text-[var(--text-secondary)] hover:bg-red-50"
                 aria-label="Close"
-                disabled={isDeletingAccount}
+                disabled={isDeletingAccount || isSendingDeleteOtp}
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <form onSubmit={handleDeleteAccount} className="space-y-4">
-              <PasswordField
-                id="deleteAccountPassword"
-                label="Current password"
-                value={deletePassword}
-                onChange={(e) => setDeletePassword(e.target.value)}
-                show={showDeletePassword}
-                onToggle={() => setShowDeletePassword((v) => !v)}
-                autoComplete="current-password"
-              />
-              <div>
-                <label htmlFor="deleteConfirmText" className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-                  Type DELETE to confirm
-                </label>
-                <input
-                  id="deleteConfirmText"
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value)}
-                  className={inputClass}
-                  placeholder="DELETE"
-                  autoComplete="off"
-                />
-              </div>
+              {!deleteOtpSent ? (
+                <>
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-[var(--text-secondary)]">
+                      Why are you leaving? (Optional feedback)
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {DELETION_REASONS.map((reason) => {
+                        const selected = deleteReasonCategory === reason;
+                        return (
+                          <button
+                            key={reason}
+                            type="button"
+                            onClick={() => setDeleteReasonCategory(reason)}
+                            disabled={isDeletingAccount || isSendingDeleteOtp}
+                            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                              selected
+                                ? 'border-red-500 bg-red-50 text-red-700'
+                                : 'border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100'
+                            }`}
+                          >
+                            {reason}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <textarea
+                      value={deleteReasonDetail}
+                      onChange={(e) => setDeleteReasonDetail(e.target.value)}
+                      rows={3}
+                      maxLength={300}
+                      disabled={isDeletingAccount || isSendingDeleteOtp}
+                      placeholder="Additional details (optional)..."
+                      className={inputClass}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-xl border border-red-200 bg-red-50/60 p-3">
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-red-800">
+                        Selected Reason
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteOtpSent(false);
+                          setDeleteOtpCode('');
+                        }}
+                        disabled={isDeletingAccount || isSendingDeleteOtp}
+                        className="text-xs font-semibold text-[var(--purple-primary)] hover:underline"
+                      >
+                        Change
+                      </button>
+                    </div>
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      {deleteReasonCategory}
+                    </p>
+                    {deleteReasonDetail.trim() && (
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        {deleteReasonDetail.trim()}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label htmlFor="deleteOtpCode" className="text-xs font-medium text-[var(--text-secondary)]">
+                        Enter OTP sent to {deleteMaskedPhone || 'your registered number'}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleSendDeleteOtp}
+                        disabled={deleteResendSeconds > 0 || isSendingDeleteOtp}
+                        className="text-xs font-semibold text-[var(--purple-primary)] disabled:text-gray-400"
+                      >
+                        {deleteResendSeconds > 0 ? `Resend (${deleteResendSeconds}s)` : 'Resend OTP'}
+                      </button>
+                    </div>
+                    <input
+                      id="deleteOtpCode"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={deleteOtpCode}
+                      onChange={(e) => setDeleteOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className={inputClass}
+                      placeholder="Enter 4-6 digit OTP"
+                      autoComplete="one-time-code"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="deleteConfirmText" className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                      Type DELETE to confirm
+                    </label>
+                    <input
+                      id="deleteConfirmText"
+                      type="text"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      className={inputClass}
+                      placeholder="DELETE"
+                      autoComplete="off"
+                    />
+                  </div>
+                </>
+              )}
+
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={closeDeleteModal}
-                  disabled={isDeletingAccount}
+                  disabled={isDeletingAccount || isSendingDeleteOtp}
                   className="flex-1 rounded-xl border border-purple-100 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-purple-50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isDeletingAccount}
-                  className="flex-1 rounded-xl bg-red-600 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-                >
-                  {isDeletingAccount ? 'Deleting…' : 'Delete permanently'}
-                </button>
+                {!deleteOtpSent ? (
+                  <button
+                    type="button"
+                    onClick={handleSendDeleteOtp}
+                    disabled={isSendingDeleteOtp}
+                    className="flex-1 rounded-xl bg-gradient-to-r from-[var(--purple-primary)] to-[var(--magenta)] py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+                  >
+                    {isSendingDeleteOtp ? 'Sending OTP…' : 'Send OTP'}
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={isDeletingAccount || deleteOtpCode.trim().length < 4 || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                    className="flex-1 rounded-xl bg-red-600 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                  >
+                    {isDeletingAccount ? 'Deleting…' : 'Delete permanently'}
+                  </button>
+                )}
               </div>
             </form>
           </motion.div>

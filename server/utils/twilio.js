@@ -51,12 +51,19 @@ export async function verifyPhoneOtp(phoneDigits, code) {
     }
 
     const to = formatPhoneE164(phoneDigits);
-    const check = await twilioClient.verify.v2
-        .services(verifyServiceSid)
-        .verificationChecks.create({
-            to,
-            code: String(code || "").trim(),
-        });
+    try {
+        const check = await twilioClient.verify.v2
+            .services(verifyServiceSid)
+            .verificationChecks.create({
+                to,
+                code: String(code || "").trim(),
+            });
 
-    return check.status === "approved";
+        return check.status === "approved";
+    } catch (error) {
+        // Twilio answers 404 (code 20404) when the code expired / was already used
+        // or no verification is pending. Treat that as "wrong OTP", not a server error.
+        if (error?.status === 404 || error?.code === 20404) return false;
+        throw error;
+    }
 }
