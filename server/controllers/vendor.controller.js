@@ -1,4 +1,6 @@
 import Vendor from "../models/vendor.model.js";
+import { S3_FOLDERS, uploadBufferToS3, deleteS3AssetByUrl } from "../utils/s3Upload.js";
+import { sanitizeBusinessDescriptionHtml } from "../utils/sanitizeHtml.js";
 
 const normalizeCategory = (value) =>
   String(value || "")
@@ -89,11 +91,38 @@ const createVendorForSecretary = async (req, res) => {
     const phone = normalizeOptional(req.body?.phone);
     const email = normalizeOptional(req.body?.email).toLowerCase();
     const service = normalizeOptional(req.body?.service);
+    const description = sanitizeBusinessDescriptionHtml(req.body?.description || "");
 
     if (!category) return res.status(400).json({ success: false, message: "Category is required." });
     if (!name) return res.status(400).json({ success: false, message: "Vendor name is required." });
     if (!phone && !email) {
       return res.status(400).json({ success: false, message: "Phone or email is required." });
+    }
+
+    const profileImageFile = req.files?.profileImage?.[0];
+    if (profileImageFile && !profileImageFile.mimetype?.startsWith("image/")) {
+      return res.status(400).json({ success: false, message: "Profile photo must be an image." });
+    }
+
+    let profileImageUrl = "";
+    let profileImagePublicId = "";
+    if (profileImageFile) {
+      const uploaded = await uploadBufferToS3(profileImageFile, S3_FOLDERS.VENDOR_PROFILE);
+      profileImageUrl = uploaded.url;
+      profileImagePublicId = uploaded.public_id;
+    }
+
+    const documents = [];
+    if (!Array.isArray(vendor.documents)) vendor.documents = [];
+    for (const file of req.files?.documents || []) {
+      const uploaded = await uploadBufferToS3(file, S3_FOLDERS.VENDOR_DOCUMENT);
+      documents.push({
+        name: file.originalname || "Document",
+        url: uploaded.url,
+        publicId: uploaded.public_id,
+        mimeType: file.mimetype || "application/octet-stream",
+        size: file.size || 0,
+      });
     }
 
     const vendor = await Vendor.create({
@@ -103,6 +132,10 @@ const createVendorForSecretary = async (req, res) => {
       phone,
       email,
       service,
+      description,
+      profileImageUrl,
+      profileImagePublicId,
+      documents,
       createdBy: req.user._id,
     });
 
@@ -121,6 +154,116 @@ const createVendorForSecretary = async (req, res) => {
  * Secretary: delete vendor
  * DELETE /api/secretary/vendors/:vendorId
  */
+const updateVendorForSecretary = async (req, res) => {
+  try {
+    const communityHandle = req.user?.communName ? String(req.user.communName).trim().toLowerCase() : "";
+    if (!communityHandle) {
+      return res.status(400).json({ success: false, message: "Set your Commun name first." });
+    }
+
+    const vendor = await Vendor.findOne({
+      _id: req.params.vendorId,
+      communityCommunName: communityHandle,
+    });
+    if (!vendor) return res.status(404).json({ success: false, message: "Vendor not found." });
+
+    const category = req.body?.category !== undefined
+      ? normalizeCategory(req.body.category)
+      : vendor.category;
+    const name = req.body?.name !== undefined
+      ? normalizeOptional(req.body.name)
+      : vendor.name;
+    const phone = req.body?.phone !== undefined
+      ? normalizeOptional(req.body.phone)
+      : vendor.phone;
+    const email = req.body?.email !== undefined
+      ? normalizeOptional(req.body.email).toLowerCase()
+      : vendor.email;
+    const service = req.body?.service !== undefined
+      ? normalizeOptional(req.body.service)
+      : vendor.service;
+    const description = req.body?.description !== undefined
+      ? sanitizeBusinessDescriptionHtml(req.body.description)
+      : vendor.description;
+
+    if (!category) return res.status(400).json({ success: false, message: "Category is required." });
+    if (!name) return res.status(400).json({ success: false, message: "Vendor name is required." });
+    if (!phone && !email) {
+      return res.status(400).json({ success: false, message: "Phone or email is required." });
+    }
+
+    const profileImageFile = req.files?.profileImage?.[0];
+    if (profileImageFile && !profileImageFile.mimetype?.startsWith("image/")) {
+      return res.status(400).json({ success: false, message: "Profile photo must be an image." });
+    }
+    if (profileImageFile) {
+      if (vendor.profileImageUrl) await deleteS3AssetByUrl(vendor.profileImageUrl);
+      const uploaded = await uploadBufferToS3(profileImageFile, S3_FOLDERS.VENDOR_PROFILE);
+      vendor.profileImageUrl = uploaded.url;
+      vendor.profileImagePublicId = uploaded.public_id;
+    } else if (req.body?.removeProfileImage === "true" || req.body?.removeProfileImage === true) {
+      if (vendor.profileImageUrl) await deleteS3AssetByUrl(vendor.profileImageUrl);
+      vendor.profileImageUrl = "";
+      vendor.profileImagePublicId = "";
+    }
+
+    let removeDocumentIds = [];
+    if (req.body?.removeDocumentIds) {
+      try {
+        removeDocumentIds = typeof req.body.removeDocumentIds === "string"
+          ? JSON.parse(req.body.removeDocumentIds)
+          : req.body.removeDocumentIds;
+      } catch {
+        removeDocumentIds = [];
+      }
+    }
+    if (Array.isArray(removeDocumentIds) && removeDocumentIds.length) {
+      const removeSet = new Set(removeDocumentIds.map(String));
+      const keptDocuments = [];
+      for (const document of vendor.documents || []) {
+        if (removeSet.has(String(document.publicId)) || removeSet.has(String(document._id))) {
+          await deleteS3AssetByUrl(document.url);
+        } else {
+          keptDocuments.push(document);
+        }
+      }
+      vendor.documents = keptDocuments;
+    }
+
+    for (const file of req.files?.documents || []) {
+      const uploaded = await uploadBufferToS3(file, S3_FOLDERS.VENDOR_DOCUMENT);
+      vendor.documents.push({
+        name: file.originalname || "Document",
+        url: uploaded.url,
+        publicId: uploaded.public_id,
+        mimeType: file.mimetype || "application/octet-stream",
+        size: file.size || 0,
+      });
+    }
+
+    vendor.category = category;
+    vendor.name = name;
+    vendor.phone = phone;
+    vendor.email = email;
+    vendor.service = service;
+    vendor.description = description;
+    await vendor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor updated.",
+      data: { vendor },
+    });
+  } catch (error) {
+    console.error("updateVendorForSecretary:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+/**
+ * Secretary: delete vendor
+ * DELETE /api/secretary/vendors/:vendorId
+ */
 const deleteVendorForSecretary = async (req, res) => {
   try {
     const communityHandle = req.user?.communName ? String(req.user.communName).trim().toLowerCase() : "";
@@ -131,6 +274,11 @@ const deleteVendorForSecretary = async (req, res) => {
     const { vendorId } = req.params;
     const vendor = await Vendor.findOne({ _id: vendorId, communityCommunName: communityHandle });
     if (!vendor) return res.status(404).json({ success: false, message: "Vendor not found." });
+
+    if (vendor.profileImageUrl) await deleteS3AssetByUrl(vendor.profileImageUrl);
+    for (const document of vendor.documents || []) {
+      await deleteS3AssetByUrl(document.url);
+    }
 
     await vendor.deleteOne();
     return res.status(200).json({
@@ -192,6 +340,7 @@ export {
   listVendorCategoriesForSecretary,
   listVendorsForSecretary,
   createVendorForSecretary,
+  updateVendorForSecretary,
   deleteVendorForSecretary,
   getCommunityVendors,
 };

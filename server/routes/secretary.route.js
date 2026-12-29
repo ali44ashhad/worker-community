@@ -25,8 +25,10 @@ import {
     listVendorCategoriesForSecretary,
     listVendorsForSecretary,
     createVendorForSecretary,
+    updateVendorForSecretary,
     deleteVendorForSecretary,
 } from "../controllers/vendor.controller.js";
+import { vendorImageAndDocumentsUpload } from "../middlewares/vendorUpload.js";
 import {
     listEmergencyContactsForSecretary,
     createEmergencyContactForSecretary,
@@ -71,7 +73,8 @@ router.delete("/broadcasts/:broadcastId", protect, isSecretary, deleteBroadcast)
 
 router.get("/vendors/categories", protect, isSecretary, listVendorCategoriesForSecretary);
 router.get("/vendors", protect, isSecretary, listVendorsForSecretary);
-router.post("/vendors", protect, isSecretary, createVendorForSecretary);
+router.post("/vendors", protect, isSecretary, vendorImageAndDocumentsUpload, createVendorForSecretary);
+router.put("/vendors/:vendorId", protect, isSecretary, vendorImageAndDocumentsUpload, updateVendorForSecretary);
 router.delete("/vendors/:vendorId", protect, isSecretary, deleteVendorForSecretary);
 
 router.get("/local-businesses/categories", protect, isSecretary, listActiveBusinessCategories);

@@ -10,6 +10,11 @@ export const S3_FOLDERS = {
     CATEGORY: "category_images",
     EVENT: "community_events",
     BANNER: "banners",
+    VENDOR_PROFILE: "vendor_profiles",
+    VENDOR_DOCUMENT: "vendor_documents",
+    HOME_HELP_PROFILE: "home_help_profiles",
+    HOME_HELP_DOCUMENT: "home_help_documents",
+    DOCTOR_PHOTO: "doctor_photos",
 };
 
 function encodeS3Key(key) {

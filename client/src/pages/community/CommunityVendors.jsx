@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Phone, Search, Users2 } from 'lucide-react';
+import { Mail, Phone, Search, Users2, FileText } from 'lucide-react';
 import { fetchCommunityVendors } from '../../features/communitySlice';
 import { formatCommunDisplayName } from '../../utils/communName';
 
@@ -28,10 +28,47 @@ const VendorCard = ({ vendor }) => {
     >
       <div className="absolute -right-24 -top-24 h-44 w-44 rounded-full bg-gradient-to-br from-purple-100 to-fuchsia-100 opacity-70 blur-2xl" />
       <div className="relative">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">{vendor.name}</h3>
-          <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{vendor.service || vendor.category}</p>
+        <div className="flex items-center gap-3">
+          {vendor.profileImageUrl ? (
+            <img
+              src={vendor.profileImageUrl}
+              alt={vendor.name}
+              className="h-14 w-14 shrink-0 rounded-xl border border-purple-100 object-cover"
+            />
+          ) : (
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[var(--purple-primary)]">
+              <Users2 className="h-5 w-5" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">{vendor.name}</h3>
+            <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{vendor.service || vendor.category}</p>
+          </div>
         </div>
+
+        {vendor.description ? (
+          <div
+            className="mt-4 text-sm leading-relaxed text-[var(--text-secondary)] [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+            dangerouslySetInnerHTML={{ __html: vendor.description }}
+          />
+        ) : null}
+
+        {(vendor.documents || []).length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {(vendor.documents || []).map((document) => (
+              <a
+                key={document.publicId || document.url}
+                href={document.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-purple-100 bg-white px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-purple-50"
+              >
+                <FileText className="h-3.5 w-3.5 text-[var(--purple-primary)]" />
+                {document.name || 'Document'}
+              </a>
+            ))}
+          </div>
+        )}
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="rounded-xl border border-purple-100/70 bg-white/70 px-3.5 py-2.5">

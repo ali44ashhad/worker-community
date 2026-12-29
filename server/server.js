@@ -4,7 +4,6 @@ import helmet from "helmet";
 import http from "http";
 import { Server } from "socket.io";
 import dns from "dns";
-
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 import dbConnect from "./config/database.js";
 import { getSmtpStatus } from "./config/smtp.js";
@@ -29,6 +28,11 @@ import { seedCategoriesIfMissing } from "./utils/seedCategories.js";
 import { seedBusinessCategoriesIfMissing } from "./utils/seedBusinessCategories.js";
 import { seedLocalitiesIfMissing } from "./utils/seedLocalities.js";
 import localityRouter from "./routes/locality.route.js";
+import analyticsRouter from "./routes/analytics.route.js";
+import homeHelpRouter from "./routes/homeHelp.route.js";
+import doctorRouter from "./routes/doctor.route.js";
+import { seedHomeHelpCategoriesIfMissing } from "./utils/seedHomeHelpCategories.js";
+import { seedDoctorSpecializationsIfMissing } from "./utils/seedDoctorSpecializations.js";
 import { isWebPushConfigured } from "./utils/webPush.js";
 import { isMobilePushConfigured } from "./utils/mobilePush.js";
 import { isOriginAllowed } from "./config/allowedOrigins.js";
@@ -116,6 +120,9 @@ app.use('/api/interest-communities', interestCommunityRouter);
 app.use('/api/push', pushRouter);
 app.use('/api/banners', bannerRouter);
 app.use('/api/localities', localityRouter);
+app.use('/api/analytics', analyticsRouter);
+app.use('/api/home-help', homeHelpRouter);
+app.use('/api/doctors', doctorRouter);
 app.use('/api', sitemapRouter);
 
 // Global error handler to prevent crashes on unexpected errors
@@ -159,6 +166,8 @@ async function init() {
       await seedCategoriesIfMissing();
       await seedBusinessCategoriesIfMissing();
       await seedLocalitiesIfMissing();
+      await seedHomeHelpCategoriesIfMissing();
+      await seedDoctorSpecializationsIfMissing();
     })();
   }
   return initPromise;

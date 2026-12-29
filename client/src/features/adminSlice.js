@@ -22,6 +22,24 @@ export const getAdminDashboardStats = createAsyncThunk(
   }
 );
 
+export const getAdminAnalytics = createAsyncThunk(
+  "admin/getAnalytics",
+  async ({ days = 7, platform = "all", community = "", from = "", to = "" } = {}, { rejectWithValue }) => {
+    try {
+      const params = new URLSearchParams();
+      params.append("days", String(days));
+      params.append("platform", platform);
+      if (community) params.append("community", community);
+      if (from) params.append("from", from);
+      if (to) params.append("to", to);
+      const res = await axios.get(`${API_URL}/api/analytics/admin?${params.toString()}`);
+      return res.data.data;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || "Failed to fetch analytics");
+    }
+  }
+);
+
 // Get all providers (admin) with pagination
 export const getAllProvidersAdmin = createAsyncThunk(
   "admin/getAllProviders",
@@ -708,6 +726,9 @@ const adminSlice = createSlice({
   name: "admin",
   initialState: {
     dashboardStats: null,
+    analytics: null,
+    analyticsLoading: false,
+    analyticsError: null,
     providers: [],
     users: [],
     pagination: {
@@ -792,6 +813,18 @@ const adminSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
+      .addCase(getAdminAnalytics.pending, (state) => {
+        state.analyticsLoading = true;
+        state.analyticsError = null;
+      })
+      .addCase(getAdminAnalytics.fulfilled, (state, action) => {
+        state.analyticsLoading = false;
+        state.analytics = action.payload;
+      })
+      .addCase(getAdminAnalytics.rejected, (state, action) => {
+        state.analyticsLoading = false;
+        state.analyticsError = action.payload;
+      })
       // Get dashboard stats
       .addCase(getAdminDashboardStats.pending, (state) => {
         state.isLoading = true;

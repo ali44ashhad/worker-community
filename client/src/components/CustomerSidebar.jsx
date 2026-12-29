@@ -17,6 +17,8 @@ import {
   MessageCircle,
   Store,
   Bell,
+  HeartHandshake,
+  Stethoscope,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { logoutUser } from '../features/authSlice';
@@ -75,6 +77,8 @@ const CustomerSidebar = ({ isOpen = true, onClose }) => {
     ...(communityFeatures.events
       ? [{ icon: Calendar, label: 'Events', path: '/community/events', inboxCategory: 'events' }]
       : []),
+    { icon: HeartHandshake, label: 'Home Help', path: '/community/home-help' },
+    { icon: Stethoscope, label: 'Doctors', path: '/community/doctors' },
     ...(!isPublicMember
       ? [
           { icon: Store, label: 'Local Businesses', path: '/community/local-businesses' },
