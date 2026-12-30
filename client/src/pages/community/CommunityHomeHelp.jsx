@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Link, useParams } from 'react-router-dom';
-import { Home, Mail, Phone, Search } from 'lucide-react';
+import { Home, Mail, Phone, Search, Star } from 'lucide-react';
 import { getApiBase } from '../../utils/apiBase';
 
 const API_URL = getApiBase();
@@ -143,6 +143,10 @@ const CommunityHomeHelp = () => {
                     Police Verified
                   </span>
                 )}
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  {Number(profile.averageRating || 0).toFixed(1)} ({profile.totalReviews || 0})
+                </span>
               </div>
 
               {profile.description && (

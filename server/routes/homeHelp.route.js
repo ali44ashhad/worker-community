@@ -15,6 +15,9 @@ import {
   listCommunityHomeHelp,
   getCommunityHomeHelpProfile,
   contactHomeHelpProfile,
+  listHomeHelpReviews,
+  upsertHomeHelpReview,
+  deleteHomeHelpReview,
 } from "../controllers/homeHelp.controller.js";
 
 const router = express.Router();
@@ -35,5 +38,8 @@ router.delete("/secretary/:profileId", protect, isSecretary, deleteHomeHelpForSe
 router.get("/community", protect, listCommunityHomeHelp);
 router.get("/community/:profileId", protect, getCommunityHomeHelpProfile);
 router.post("/community/:profileId/contact", protect, contactHomeHelpProfile);
+router.get("/community/:profileId/reviews", protect, listHomeHelpReviews);
+router.post("/community/:profileId/reviews", protect, upsertHomeHelpReview);
+router.delete("/community/:profileId/reviews/:reviewId", protect, deleteHomeHelpReview);
 
 export default router;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useParams } from 'react-router-dom';
-import { Phone, Search, Stethoscope } from 'lucide-react';
+import { Phone, Search, Star, Stethoscope } from 'lucide-react';
 import { getApiBase } from '../../utils/apiBase';
 
 const API_URL = getApiBase();
@@ -143,6 +143,10 @@ const CommunityDoctors = () => {
                     Home Visit Available
                   </span>
                 )}
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  {Number(doctor.averageRating || 0).toFixed(1)} ({doctor.totalReviews || 0})
+                </span>
               </div>
 
               {doctor.hospitalName && (

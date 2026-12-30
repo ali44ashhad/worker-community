@@ -73,6 +73,7 @@ import PendingApproval from './pages/PendingApproval'
 import CommunityBroadcast from './pages/community/CommunityBroadcast'
 import CommunityEvents from './pages/community/CommunityEvents'
 import CommunityVendors from './pages/community/CommunityVendors'
+import VendorDetail from './pages/community/VendorDetail'
 import CommunityLocalBusinesses from './pages/community/CommunityLocalBusinesses'
 import CommunityLocalBusinessDetail from './pages/community/CommunityLocalBusinessDetail'
 import CommunityEmergencyContacts from './pages/community/CommunityEmergencyContacts'
@@ -366,6 +367,16 @@ const App = () => {
           }
         />
         <Route
+          path='/community/vendors/profile/:vendorId'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <VendorDetail />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
           path='/community/home-help'
           element={
             <MemberProtectedRoute>
@@ -520,8 +531,10 @@ const App = () => {
           <Route path="business-categories" element={<AdminBusinessCategories />} />
           <Route path="home-help-categories" element={<AdminHomeHelpCategories />} />
           <Route path="home-help-categories/:categoryId" element={<AdminHomeHelpCategoryDetail />} />
+          <Route path="home-help-profiles/:profileId" element={<CommunityHomeHelpDetail adminMode />} />
           <Route path="doctor-specializations" element={<AdminDoctorSpecializations />} />
           <Route path="doctor-specializations/:specializationId" element={<AdminDoctorSpecializationDetail />} />
+          <Route path="doctors/:doctorId" element={<CommunityDoctorDetail adminMode />} />
           <Route path="users" element={<UserManagement />} />
           <Route path="secretaries" element={<SecretaryManagement />} />
           <Route path="communities" element={<CommunityMgmt />} />
@@ -544,8 +557,11 @@ const App = () => {
             <Route path="local-businesses/add" element={<SecretaryLocalBusinessForm />} />
             <Route path="local-businesses/:businessId/edit" element={<SecretaryLocalBusinessForm />} />
             <Route path="vendors" element={<SecretaryVendors />} />
+            <Route path="vendors/:vendorId" element={<VendorDetail secretaryMode />} />
             <Route path="home-help" element={<SecretaryHomeHelp />} />
+            <Route path="home-help/:profileId" element={<CommunityHomeHelpDetail secretaryMode />} />
             <Route path="doctors" element={<SecretaryDoctors />} />
+            <Route path="doctors/:doctorId" element={<CommunityDoctorDetail secretaryMode />} />
             <Route path="emergency-contacts" element={<SecretaryContacts />} />
             <Route path="wishlist" element={<Cart />} />
             <Route

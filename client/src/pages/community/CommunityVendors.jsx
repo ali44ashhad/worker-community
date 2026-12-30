@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Phone, Search, Users2, FileText } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Eye, Mail, Phone, Search, Star, Users2, FileText } from 'lucide-react';
 import { fetchCommunityVendors } from '../../features/communitySlice';
 import { formatCommunDisplayName } from '../../utils/communName';
 
@@ -43,6 +44,10 @@ const VendorCard = ({ vendor }) => {
           <div className="min-w-0">
             <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">{vendor.name}</h3>
             <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">{vendor.service || vendor.category}</p>
+            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+              {Number(vendor.averageRating || 0).toFixed(1)} ({vendor.totalReviews || 0})
+            </span>
           </div>
         </div>
 
@@ -96,6 +101,14 @@ const VendorCard = ({ vendor }) => {
             <Mail className="h-4 w-4 text-[var(--purple-primary)]" />
             Email
           </a>
+          <Link
+            to={`/community/vendors/profile/${vendor._id}`}
+            state={{ vendor }}
+            className={btnGhost}
+          >
+            <Eye className="h-4 w-4 text-[var(--purple-primary)]" />
+            View
+          </Link>
         </div>
       </div>
     </motion.div>

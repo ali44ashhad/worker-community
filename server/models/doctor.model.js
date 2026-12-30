@@ -115,6 +115,17 @@ const doctorSchema = new Schema(
       default: "active",
       index: true,
     },
+    averageRating: {
+      type: Number,
+      min: 0,
+      max: 5,
+      default: 0,
+    },
+    totalReviews: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
     profileViews: {
       type: Number,
       min: 0,

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Home } from 'lucide-react';
+import { ArrowLeft, Eye, Home } from 'lucide-react';
 import { getApiBase } from '../../utils/apiBase';
 
 const API_URL = getApiBase();
@@ -170,8 +170,23 @@ const AdminHomeHelpCategoryDetail = () => {
                       {profile.communityCommunName || 'No community'} · {profile.phone || 'No phone'}
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                      Views {profile.profileViews || 0} · Contacts {profile.contactClicks || 0}
+                      Views {profile.profileViews || 0} · Contacts {profile.contactClicks || 0} · ★ {Number(profile.averageRating || 0).toFixed(1)} ({profile.totalReviews || 0})
                     </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(`/admin/home-help-profiles/${profile._id}`, {
+                          state: {
+                            profile,
+                            backTo: `/admin/home-help-categories/${categoryId}`,
+                          },
+                        })
+                      }
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-purple-100 bg-white px-3 py-1.5 text-xs font-semibold text-[var(--purple-primary)] hover:bg-purple-50"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      View Details
+                    </button>
                   </div>
                 </div>
 

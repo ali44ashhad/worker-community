@@ -1,4 +1,5 @@
 import HomeHelpCategory from "../models/homeHelpCategory.model.js";
+import HomeHelpReview from "../models/homeHelpReview.model.js";
 import HomeHelp from "../models/homeHelp.model.js";
 import {
   S3_FOLDERS,
@@ -663,6 +664,182 @@ export const contactHomeHelpProfile = async (req, res) => {
     });
   } catch (error) {
     console.error("contactHomeHelpProfile:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+const syncHomeHelpRatingStats = async (homeHelpId) => {
+  const [stats] = await HomeHelpReview.aggregate([
+    { $match: { homeHelp: homeHelpId } },
+    {
+      $group: {
+        _id: "$homeHelp",
+        totalReviews: { $sum: 1 },
+        ratedSum: {
+          $sum: {
+            $cond: [{ $gte: [{ $ifNull: ["$rating", 0] }, 1] }, "$rating", 0],
+          },
+        },
+        ratedCount: {
+          $sum: {
+            $cond: [{ $gte: [{ $ifNull: ["$rating", 0] }, 1] }, 1, 0],
+          },
+        },
+      },
+    },
+  ]);
+
+  const totalReviews = stats?.totalReviews || 0;
+  const averageRating =
+    stats?.ratedCount > 0
+      ? Number((stats.ratedSum / stats.ratedCount).toFixed(1))
+      : 0;
+
+  await HomeHelp.updateOne(
+    { _id: homeHelpId },
+    { $set: { averageRating, totalReviews } }
+  );
+
+  return { averageRating, totalReviews };
+};
+
+export const listHomeHelpReviews = async (req, res) => {
+  try {
+    const communityHandle = getMemberCommunityHandle(req.user);
+    if (!communityHandle) {
+      return res.status(400).json({ success: false, message: "Join a community first." });
+    }
+
+    const profile = await HomeHelp.findOne({
+      _id: req.params.profileId,
+      communityCommunName: communityHandle,
+      status: "active",
+    })
+      .select("_id averageRating totalReviews")
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({ success: false, message: "Home Help profile not found." });
+    }
+
+    const reviews = await HomeHelpReview.find({ homeHelp: profile._id })
+      .sort({ createdAt: -1 })
+      .populate("user", "firstName lastName profileImage flatNumber")
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        reviews,
+        averageRating: profile.averageRating || 0,
+        totalReviews: profile.totalReviews || 0,
+      },
+    });
+  } catch (error) {
+    console.error("listHomeHelpReviews:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+export const upsertHomeHelpReview = async (req, res) => {
+  try {
+    const communityHandle = getMemberCommunityHandle(req.user);
+    if (!communityHandle) {
+      return res.status(400).json({ success: false, message: "Join a community first." });
+    }
+
+    const profile = await HomeHelp.findOne({
+      _id: req.params.profileId,
+      communityCommunName: communityHandle,
+      status: "active",
+    })
+      .select("_id communityCommunName")
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({ success: false, message: "Home Help profile not found." });
+    }
+
+    const rawRating = req.body?.rating;
+    const rating =
+      rawRating === null || rawRating === undefined || rawRating === ""
+        ? null
+        : Number(rawRating);
+    if (rating !== null && (!Number.isFinite(rating) || rating < 1 || rating > 5)) {
+      return res.status(400).json({ success: false, message: "Rating must be between 1 and 5." });
+    }
+
+    const comment = normalizeOptional(req.body?.comment).slice(0, 1500);
+    if (!comment && rating === null) {
+      return res.status(400).json({ success: false, message: "Please provide a rating or review." });
+    }
+
+    const review = await HomeHelpReview.findOneAndUpdate(
+      { homeHelp: profile._id, user: req.user._id },
+      {
+        $set: {
+          communityCommunName: communityHandle,
+          rating: rating !== null ? Math.round(rating) : null,
+          comment,
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    ).populate("user", "firstName lastName profileImage flatNumber");
+
+    const stats = await syncHomeHelpRatingStats(profile._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Review saved.",
+      data: {
+        review,
+        averageRating: stats.averageRating,
+        totalReviews: stats.totalReviews,
+      },
+    });
+  } catch (error) {
+    console.error("upsertHomeHelpReview:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+export const deleteHomeHelpReview = async (req, res) => {
+  try {
+    const communityHandle = getMemberCommunityHandle(req.user);
+    if (!communityHandle) {
+      return res.status(400).json({ success: false, message: "Join a community first." });
+    }
+
+    const review = await HomeHelpReview.findOne({
+      _id: req.params.reviewId,
+      homeHelp: req.params.profileId,
+    });
+
+    if (!review) {
+      return res.status(404).json({ success: false, message: "Review not found." });
+    }
+
+    const isOwner = String(review.user) === String(req.user._id);
+    const isMod = ["admin", "secretary"].includes(req.user.role) &&
+      review.communityCommunName === communityHandle;
+
+    if (!isOwner && !isMod) {
+      return res.status(403).json({ success: false, message: "Not allowed to delete this review." });
+    }
+
+    await HomeHelpReview.deleteOne({ _id: review._id });
+    const stats = await syncHomeHelpRatingStats(review.homeHelp);
+
+    return res.status(200).json({
+      success: true,
+      message: "Review deleted.",
+      data: {
+        averageRating: stats.averageRating,
+        totalReviews: stats.totalReviews,
+      },
+    });
+  } catch (error) {
+    console.error("deleteHomeHelpReview:", error.message);
     return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };

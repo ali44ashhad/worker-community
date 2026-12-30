@@ -1,5 +1,6 @@
 import DoctorSpecialization from "../models/doctorSpecialization.model.js";
 import Doctor from "../models/doctor.model.js";
+import DoctorReview from "../models/doctorReview.model.js";
 import {
   S3_FOLDERS,
   uploadBufferToS3,
@@ -51,6 +52,8 @@ const publicDoctor = (doctor) => {
     practicing: plain.practicing,
     photoUrl: plain.photoUrl,
     status: plain.status,
+    averageRating: plain.averageRating,
+    totalReviews: plain.totalReviews,
     profileViews: plain.profileViews,
     contactClicks: plain.contactClicks,
     createdAt: plain.createdAt,
@@ -503,6 +506,183 @@ export const contactCommunityDoctor = async (req, res) => {
     });
   } catch (error) {
     console.error("contactCommunityDoctor:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+const syncDoctorRatingStats = async (doctorId) => {
+  const [stats] = await DoctorReview.aggregate([
+    { $match: { doctor: doctorId } },
+    {
+      $group: {
+        _id: "$doctor",
+        totalReviews: { $sum: 1 },
+        ratedSum: {
+          $sum: {
+            $cond: [{ $gte: [{ $ifNull: ["$rating", 0] }, 1] }, "$rating", 0],
+          },
+        },
+        ratedCount: {
+          $sum: {
+            $cond: [{ $gte: [{ $ifNull: ["$rating", 0] }, 1] }, 1, 0],
+          },
+        },
+      },
+    },
+  ]);
+
+  const totalReviews = stats?.totalReviews || 0;
+  const averageRating =
+    stats?.ratedCount > 0
+      ? Number((stats.ratedSum / stats.ratedCount).toFixed(1))
+      : 0;
+
+  await Doctor.updateOne(
+    { _id: doctorId },
+    { $set: { averageRating, totalReviews } }
+  );
+
+  return { averageRating, totalReviews };
+};
+
+export const listDoctorReviews = async (req, res) => {
+  try {
+    const communityHandle = getMemberCommunity(req.user);
+    if (!communityHandle) {
+      return res.status(400).json({ success: false, message: "Join a community first." });
+    }
+
+    const doctor = await Doctor.findOne({
+      _id: req.params.doctorId,
+      communityCommunName: communityHandle,
+      status: "active",
+    })
+      .select("_id averageRating totalReviews")
+      .lean();
+
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: "Doctor not found." });
+    }
+
+    const reviews = await DoctorReview.find({ doctor: doctor._id })
+      .sort({ createdAt: -1 })
+      .populate("user", "firstName lastName profileImage flatNumber")
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        reviews,
+        averageRating: doctor.averageRating || 0,
+        totalReviews: doctor.totalReviews || 0,
+      },
+    });
+  } catch (error) {
+    console.error("listDoctorReviews:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+export const upsertDoctorReview = async (req, res) => {
+  try {
+    const communityHandle = getMemberCommunity(req.user);
+    if (!communityHandle) {
+      return res.status(400).json({ success: false, message: "Join a community first." });
+    }
+
+    const doctor = await Doctor.findOne({
+      _id: req.params.doctorId,
+      communityCommunName: communityHandle,
+      status: "active",
+    })
+      .select("_id communityCommunName")
+      .lean();
+
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: "Doctor not found." });
+    }
+
+    const rawRating = req.body?.rating;
+    const rating =
+      rawRating === null || rawRating === undefined || rawRating === ""
+        ? null
+        : Number(rawRating);
+    if (rating !== null && (!Number.isFinite(rating) || rating < 1 || rating > 5)) {
+      return res.status(400).json({ success: false, message: "Rating must be between 1 and 5." });
+    }
+
+    const comment = normalizeOptional(req.body?.comment).slice(0, 1500);
+    if (!comment && rating === null) {
+      return res.status(400).json({ success: false, message: "Please provide a rating or review." });
+    }
+
+    const review = await DoctorReview.findOneAndUpdate(
+      { doctor: doctor._id, user: req.user._id },
+      {
+        $set: {
+          communityCommunName: communityHandle,
+          rating: rating !== null ? Math.round(rating) : null,
+          comment,
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    ).populate("user", "firstName lastName profileImage flatNumber");
+
+    const stats = await syncDoctorRatingStats(doctor._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Review saved.",
+      data: {
+        review,
+        averageRating: stats.averageRating,
+        totalReviews: stats.totalReviews,
+      },
+    });
+  } catch (error) {
+    console.error("upsertDoctorReview:", error.message);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
+  }
+};
+
+export const deleteDoctorReview = async (req, res) => {
+  try {
+    const communityHandle = getMemberCommunity(req.user);
+    if (!communityHandle) {
+      return res.status(400).json({ success: false, message: "Join a community first." });
+    }
+
+    const review = await DoctorReview.findOne({
+      _id: req.params.reviewId,
+      doctor: req.params.doctorId,
+    });
+
+    if (!review) {
+      return res.status(404).json({ success: false, message: "Review not found." });
+    }
+
+    const isOwner = String(review.user) === String(req.user._id);
+    const isMod =
+      ["admin", "secretary"].includes(req.user.role) &&
+      review.communityCommunName === communityHandle;
+
+    if (!isOwner && !isMod) {
+      return res.status(403).json({ success: false, message: "Not allowed to delete this review." });
+    }
+
+    await DoctorReview.deleteOne({ _id: review._id });
+    const stats = await syncDoctorRatingStats(review.doctor);
+
+    return res.status(200).json({
+      success: true,
+      message: "Review deleted.",
+      data: {
+        averageRating: stats.averageRating,
+        totalReviews: stats.totalReviews,
+      },
+    });
+  } catch (error) {
+    console.error("deleteDoctorReview:", error.message);
     return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };

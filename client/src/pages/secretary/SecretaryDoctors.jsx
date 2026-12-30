@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Edit3, Plus, Stethoscope, Trash2 } from 'lucide-react';
+import { Edit3, Eye, Plus, Star, Stethoscope, Trash2 } from 'lucide-react';
 import { getApiBase } from '../../utils/apiBase';
 
 const API_URL = getApiBase();
@@ -32,6 +33,7 @@ const blankForm = {
 };
 
 const SecretaryDoctors = () => {
+  const navigate = useNavigate();
   const [doctors, setDoctors] = useState([]);
   const [specializations, setSpecializations] = useState([]);
   const [needsCommunName, setNeedsCommunName] = useState(false);
@@ -147,95 +149,6 @@ const SecretaryDoctors = () => {
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100 text-[var(--purple-primary)]">
             <Stethoscope className="h-5 w-5" />
-          </div>
-
-          <div className={cardClass}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Doctors</h2>
-              <select
-                value={selectedSpecialization}
-                onChange={(event) => setSelectedSpecialization(event.target.value)}
-                className={`${inputClass} max-w-56`}
-              >
-                <option value="">All specializations</option>
-                {specializations.map((specialization) => (
-                  <option key={specialization._id} value={specialization.name}>
-                    {specialization.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {loading ? (
-              <p className="py-8 text-center text-sm text-[var(--text-secondary)]">Loading...</p>
-            ) : (
-              <AnimatePresence>
-                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {filteredDoctors.map((doctor) => (
-                    <motion.div
-                      key={doctor._id}
-                      layout
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="rounded-xl border border-purple-100/60 bg-white/90 p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          {doctor.photoUrl ? (
-                            <img
-                              src={doctor.photoUrl}
-                              alt={doctor.doctorName}
-                              className="h-12 w-12 rounded-xl border border-purple-100 object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-50 text-[var(--purple-primary)]">
-                              <Stethoscope className="h-5 w-5" />
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                              {doctor.doctorName}
-                            </p>
-                            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                              {doctor.specialization} · {doctor.status}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => startEdit(doctor)}
-                            className="rounded-lg border border-purple-100 p-2 text-[var(--text-primary)] hover:bg-purple-50"
-                          >
-                            <Edit3 className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteDoctor(doctor)}
-                            className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                        <span className="rounded-full bg-purple-50 px-2.5 py-1 text-[var(--text-secondary)]">
-                          {doctor.practicing ? 'Practicing' : 'Not Practicing'}
-                        </span>
-                        <span className="rounded-full bg-purple-50 px-2.5 py-1 text-[var(--text-secondary)]">
-                          Home Visit: {doctor.homeVisit ? 'Yes' : 'No'}
-                        </span>
-                      </div>
-                    </motion.div>
-                  ))}
-                  {!filteredDoctors.length && (
-                    <div className="col-span-full rounded-xl border border-dashed border-purple-100 py-8 text-center text-sm text-[var(--text-secondary)]">
-                      No doctors found.
-                    </div>
-                  )}
-                </div>
-              </AnimatePresence>
-            )}
           </div>
           <div>
             <h1 className="text-lg font-semibold text-[var(--text-primary)]">Doctors</h1>
@@ -511,6 +424,16 @@ const SecretaryDoctors = () => {
                     <div className="flex gap-2">
                       <button
                         type="button"
+                        onClick={() =>
+                          navigate(`/secretary/doctors/${doctor._id}`, { state: { doctor } })
+                        }
+                        className="rounded-lg border border-purple-100 p-2 text-[var(--purple-primary)] hover:bg-purple-50"
+                        title="View details & reviews"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => startEdit(doctor)}
                         className="rounded-lg border border-purple-100 p-2 text-[var(--text-primary)] hover:bg-purple-50"
                       >
@@ -531,6 +454,10 @@ const SecretaryDoctors = () => {
                     </span>
                     <span className="rounded-full bg-purple-50 px-2.5 py-1 text-[var(--text-secondary)]">
                       Home Visit: {doctor.homeVisit ? 'Yes' : 'No'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-700">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {Number(doctor.averageRating || 0).toFixed(1)} ({doctor.totalReviews || 0})
                     </span>
                   </div>
                 </motion.div>

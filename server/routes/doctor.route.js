@@ -15,6 +15,9 @@ import {
   listCommunityDoctors,
   getCommunityDoctor,
   contactCommunityDoctor,
+  listDoctorReviews,
+  upsertDoctorReview,
+  deleteDoctorReview,
 } from "../controllers/doctor.controller.js";
 
 const router = express.Router();
@@ -35,5 +38,8 @@ router.delete("/secretary/:doctorId", protect, isSecretary, deleteDoctorForSecre
 router.get("/community", protect, listCommunityDoctors);
 router.get("/community/:doctorId", protect, getCommunityDoctor);
 router.post("/community/:doctorId/contact", protect, contactCommunityDoctor);
+router.get("/community/:doctorId/reviews", protect, listDoctorReviews);
+router.post("/community/:doctorId/reviews", protect, upsertDoctorReview);
+router.delete("/community/:doctorId/reviews/:reviewId", protect, deleteDoctorReview);
 
 export default router;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Stethoscope } from 'lucide-react';
+import { ArrowLeft, Eye, Stethoscope } from 'lucide-react';
 import { getApiBase } from '../../utils/apiBase';
 
 const API_URL = getApiBase();
@@ -136,8 +136,23 @@ const AdminDoctorSpecializationDetail = () => {
                       {doctor.communityCommunName || 'No community'} · {doctor.contactNumber || 'No phone'}
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                      Views {doctor.profileViews || 0} · Contacts {doctor.contactClicks || 0}
+                      Views {doctor.profileViews || 0} · Contacts {doctor.contactClicks || 0} · ★ {Number(doctor.averageRating || 0).toFixed(1)} ({doctor.totalReviews || 0})
                     </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(`/admin/doctors/${doctor._id}`, {
+                          state: {
+                            doctor,
+                            backTo: `/admin/doctor-specializations/${specializationId}`,
+                          },
+                        })
+                      }
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-purple-100 bg-white px-3 py-1.5 text-xs font-semibold text-[var(--purple-primary)] hover:bg-purple-50"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      View Details
+                    </button>
                   </div>
                 </div>
 

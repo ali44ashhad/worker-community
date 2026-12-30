@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Edit3, Home, Plus, Trash2 } from 'lucide-react';
+import { Edit3, Eye, Home, Plus, Star, Trash2 } from 'lucide-react';
 import RichTextEditor from '../../components/RichTextEditor';
 import { getApiBase } from '../../utils/apiBase';
 
@@ -31,6 +32,7 @@ const blankForm = {
 };
 
 const SecretaryHomeHelp = () => {
+  const navigate = useNavigate();
   const [profiles, setProfiles] = useState([]);
   const [categories, setCategories] = useState([]);
   const [needsCommunName, setNeedsCommunName] = useState(false);
@@ -471,6 +473,16 @@ const SecretaryHomeHelp = () => {
                     <div className="flex gap-2">
                       <button
                         type="button"
+                        onClick={() =>
+                          navigate(`/secretary/home-help/${profile._id}`, { state: { profile } })
+                        }
+                        className="rounded-lg border border-purple-100 p-2 text-[var(--purple-primary)] hover:bg-purple-50"
+                        title="View details & reviews"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => startEdit(profile)}
                         className="rounded-lg border border-purple-100 p-2 text-[var(--text-primary)] hover:bg-purple-50"
                       >
@@ -491,6 +503,10 @@ const SecretaryHomeHelp = () => {
                     </span>
                     <span className="rounded-full bg-purple-50 px-2.5 py-1 text-[var(--text-secondary)]">
                       Police: {profile.policeVerificationStatus || 'pending'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-700">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {Number(profile.averageRating || 0).toFixed(1)} ({profile.totalReviews || 0})
                     </span>
                   </div>
                 </motion.div>

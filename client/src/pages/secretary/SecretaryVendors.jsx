@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
-import { Mail, Phone, Plus, Trash2, Users2, Edit3, FileText, Image as ImageIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Mail, Phone, Plus, Trash2, Users2, Edit3, Eye, FileText, Image as ImageIcon, Star } from 'lucide-react';
 import {
   createSecretaryVendor,
   deleteSecretaryVendor,
@@ -31,7 +32,7 @@ const Field = ({ label, children }) => (
 const inputBase =
   'w-full rounded-xl border border-purple-100 bg-white/90 px-3.5 py-2.5 text-sm text-[var(--text-primary)] shadow-sm outline-none transition focus:border-purple-300 focus:ring-2 focus:ring-purple-100';
 
-const VendorCard = ({ vendor, onDelete, onEdit, deleting }) => {
+const VendorCard = ({ vendor, onView, onDelete, onEdit, deleting }) => {
   const phoneHref = vendor.phone ? `tel:${vendor.phone}` : null;
   const mailHref = vendor.email ? `mailto:${vendor.email}` : null;
 
@@ -64,6 +65,10 @@ const VendorCard = ({ vendor, onDelete, onEdit, deleting }) => {
               <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                 {vendor.service || vendor.category}
               </p>
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                {Number(vendor.averageRating || 0).toFixed(1)} ({vendor.totalReviews || 0})
+              </span>
             </div>
           </div>
           <div className="flex shrink-0 gap-2">
@@ -135,6 +140,10 @@ const VendorCard = ({ vendor, onDelete, onEdit, deleting }) => {
             <Mail className="h-4 w-4 text-[var(--purple-primary)]" />
             Email
           </a>
+          <button type="button" onClick={onView} className={btnGhost}>
+            <Eye className="h-4 w-4 text-[var(--purple-primary)]" />
+            View
+          </button>
         </div>
       </div>
     </motion.div>
@@ -143,6 +152,7 @@ const VendorCard = ({ vendor, onDelete, onEdit, deleting }) => {
 
 const SecretaryVendors = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const {
     vendorCategories,
     vendorCategoriesLoading,
@@ -563,6 +573,8 @@ const SecretaryVendors = () => {
                   {vendorsForSelectedCategory.map((v) => (
                     <VendorCard
                       key={v._id}
+                      vendor={v}
+                      onView={() => navigate(`/secretary/vendors/${v._id}`, { state: { vendor: v } })}
                       vendor={v}
                       deleting={vendorDeletingId === v._id}
                       onEdit={() => startEdit(v)}
