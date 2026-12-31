@@ -19,6 +19,8 @@ import {
   UserRound,
   Building2,
   Bell,
+  HeartHandshake,
+  Stethoscope,
 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutUser } from '../features/authSlice';
@@ -39,6 +41,8 @@ const menuItems = [
   { icon: Calendar, label: 'Events', path: '/secretary/events', inboxCategory: 'events' },
   { icon: Building2, label: 'Business List', path: '/secretary/local-businesses' },
   { icon: UserRound, label: 'Vendors', path: '/secretary/vendors' },
+  { icon: HeartHandshake, label: 'Home Help', path: '/secretary/home-help' },
+  { icon: Stethoscope, label: 'Doctors', path: '/secretary/doctors' },
   { icon: PhoneCall, label: 'Emergency Contacts', path: '/secretary/emergency-contacts' },
   { icon: Heart, label: 'Wishlist', path: '/secretary/wishlist' },
   { icon: User, label: 'Update Profile', path: '/secretary/update-profile' },

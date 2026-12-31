@@ -15,6 +15,7 @@ import {
 import { notifySecretaryNewRegistration } from "../utils/webPush.js";
 import { loadRequestUser } from "../middlewares/user.middleware.js";
 import { redactProviderContacts, redactUserContact } from "../utils/contactVisibility.js";
+import { recordAnalyticsEvent } from "../utils/analyticsRecorder.js";
 
 /** Public provider listings only include users approved by secretary (legacy: missing status = approved). */
 const USER_PUBLIC_POPULATE_MATCH = {
@@ -616,6 +617,18 @@ const getProviderById = async (req, res) => {
         if (!provider || !provider.user) {
             return res.status(404).json({ success: false, message: "Provider not found." });
         }
+
+        await recordAnalyticsEvent({
+            eventType: "profile_view",
+            platform: "web",
+            userId: viewer?._id || null,
+            entityType: "provider",
+            entityId: provider._id,
+            communityCommunName:
+                provider.user?.communityCommunName || provider.user?.communName || "",
+            route: req.originalUrl || `/provider/${provider._id}`,
+            source: "direct",
+        });
         
         // Get all service offering IDs for this provider
         const serviceIds = provider.serviceOfferings.map(service => service._id);
@@ -1372,6 +1385,18 @@ const incrementProviderProfileCount = async (req, res) => {
         
         provider.providerProfileCount = (provider.providerProfileCount || 0) + 1;
         await provider.save();
+
+        const viewer = await loadRequestUser(req);
+        await recordAnalyticsEvent({
+            eventType: "contact_click",
+            platform: "web",
+            userId: viewer?._id || null,
+            entityType: "provider",
+            entityId: provider._id,
+            communityCommunName: viewer?.communityCommunName || viewer?.communName || "",
+            route: req.originalUrl || `/provider/${provider._id}`,
+            source: "contact",
+        });
         
         return res.status(200).json({
             success: true,

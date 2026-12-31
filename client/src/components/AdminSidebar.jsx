@@ -21,6 +21,7 @@ import {
   Megaphone,
   MapPinned,
   UserX,
+  Stethoscope,
 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutUser } from '../features/authSlice';
@@ -29,6 +30,7 @@ import SidebarPanelGreeting from './SidebarPanelGreeting';
 
 const menuItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/admin/dashboard' },
+  { icon: BarChart3, label: 'Analytics', path: '/admin/analytics' },
   { icon: UserCog, label: 'Providers Mgmt', path: '/admin/providers' },
   { icon: Briefcase, label: 'Services Mgmt', path: '/admin/services' },
   { icon: Star, label: 'Reviews Mgmt', path: '/admin/reviews' },
@@ -37,6 +39,8 @@ const menuItems = [
   { icon: Megaphone, label: 'Announcements', path: '/admin/announcements' },
   { icon: Tag, label: 'Categories Mgnt', path: '/admin/categories' },
   { icon: Store, label: 'Business Categories', path: '/admin/business-categories' },
+  { icon: Home, label: 'Home Help Categories', path: '/admin/home-help-categories' },
+  { icon: Stethoscope, label: 'Doctor Specializations', path: '/admin/doctor-specializations' },
   { icon: Layers, label: 'Category Clicks', path: '/admin/category-clicks' },
   { icon: BarChart3, label: 'Provider Clicks', path: '/admin/provider-clicks' },
   { icon: Users, label: 'User Mgmt', path: '/admin/users' },

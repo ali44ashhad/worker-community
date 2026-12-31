@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
-import { Mail, Phone, Plus, Trash2, Users2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Mail, Phone, Plus, Trash2, Users2, Edit3, Eye, FileText, Image as ImageIcon, Star } from 'lucide-react';
 import {
   createSecretaryVendor,
   deleteSecretaryVendor,
   fetchSecretaryVendors,
   fetchVendorCategories,
+  updateSecretaryVendor,
 } from '../../features/secretarySlice';
+import RichTextEditor from '../../components/RichTextEditor';
 
 const cardClass =
   'rounded-2xl border border-purple-100/50 bg-white/80 p-5 shadow-sm shadow-purple-500/5 backdrop-blur-sm sm:p-6';
@@ -29,7 +32,7 @@ const Field = ({ label, children }) => (
 const inputBase =
   'w-full rounded-xl border border-purple-100 bg-white/90 px-3.5 py-2.5 text-sm text-[var(--text-primary)] shadow-sm outline-none transition focus:border-purple-300 focus:ring-2 focus:ring-purple-100';
 
-const VendorCard = ({ vendor, onDelete, deleting }) => {
+const VendorCard = ({ vendor, onView, onDelete, onEdit, deleting }) => {
   const phoneHref = vendor.phone ? `tel:${vendor.phone}` : null;
   const mailHref = vendor.email ? `mailto:${vendor.email}` : null;
 
@@ -45,23 +48,46 @@ const VendorCard = ({ vendor, onDelete, deleting }) => {
       <div className="absolute -right-24 -top-24 h-44 w-44 rounded-full bg-gradient-to-br from-purple-100 to-fuchsia-100 opacity-70 blur-2xl" />
       <div className="relative">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">{vendor.name}</h3>
-            <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
-              {vendor.service || vendor.category}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            {vendor.profileImageUrl ? (
+              <img
+                src={vendor.profileImageUrl}
+                alt={vendor.name}
+                className="h-12 w-12 rounded-xl border border-purple-100 object-cover"
+              />
+            ) : (
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-50 text-[var(--purple-primary)]">
+                <ImageIcon className="h-5 w-5" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">{vendor.name}</h3>
+              <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                {vendor.service || vendor.category}
+              </p>
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                {Number(vendor.averageRating || 0).toFixed(1)} ({vendor.totalReviews || 0})
+              </span>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={deleting}
-            className={btnDelete}
-            aria-label="Delete vendor"
-            title="Delete"
-          >
-            <Trash2 className="h-4 w-4" />
-            <span className="hidden sm:inline">{deleting ? 'Deleting…' : 'Delete'}</span>
-          </button>
+          <div className="flex shrink-0 gap-2">
+            <button type="button" onClick={onEdit} className={btnGhost} aria-label="Edit vendor">
+              <Edit3 className="h-4 w-4" />
+              <span className="hidden sm:inline">Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={deleting}
+              className={btnDelete}
+              aria-label="Delete vendor"
+              title="Delete"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span className="hidden sm:inline">{deleting ? 'Deleting…' : 'Delete'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -74,6 +100,30 @@ const VendorCard = ({ vendor, onDelete, deleting }) => {
             <p className="mt-0.5 truncate text-sm font-medium text-[var(--text-primary)]">{vendor.email || '—'}</p>
           </div>
         </div>
+
+        {vendor.description ? (
+          <div
+            className="mt-4 text-sm leading-relaxed text-[var(--text-secondary)] [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+            dangerouslySetInnerHTML={{ __html: vendor.description }}
+          />
+        ) : null}
+
+        {(vendor.documents || []).length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {(vendor.documents || []).map((document) => (
+              <a
+                key={document.publicId || document.url}
+                href={document.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-purple-100 bg-white px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-purple-50"
+              >
+                <FileText className="h-3.5 w-3.5 text-[var(--purple-primary)]" />
+                {document.name || 'Document'}
+              </a>
+            ))}
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap gap-2">
           <a
@@ -90,6 +140,10 @@ const VendorCard = ({ vendor, onDelete, deleting }) => {
             <Mail className="h-4 w-4 text-[var(--purple-primary)]" />
             Email
           </a>
+          <button type="button" onClick={onView} className={btnGhost}>
+            <Eye className="h-4 w-4 text-[var(--purple-primary)]" />
+            View
+          </button>
         </div>
       </div>
     </motion.div>
@@ -98,6 +152,7 @@ const VendorCard = ({ vendor, onDelete, deleting }) => {
 
 const SecretaryVendors = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const {
     vendorCategories,
     vendorCategoriesLoading,
@@ -113,7 +168,19 @@ const SecretaryVendors = () => {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [newCategory, setNewCategory] = useState('');
-  const [form, setForm] = useState({ category: '', name: '', phone: '', email: '', service: '' });
+  const [form, setForm] = useState({
+    category: '',
+    name: '',
+    phone: '',
+    email: '',
+    service: '',
+    description: '',
+  });
+  const [profileImage, setProfileImage] = useState(null);
+  const [documentFiles, setDocumentFiles] = useState([]);
+  const [editingVendorId, setEditingVendorId] = useState(null);
+  const [removeProfileImage, setRemoveProfileImage] = useState(false);
+  const [removeDocumentIds, setRemoveDocumentIds] = useState([]);
 
   useEffect(() => {
     dispatch(fetchVendorCategories());
@@ -157,16 +224,60 @@ const SecretaryVendors = () => {
       phone: form.phone.trim(),
       email: form.email.trim(),
       service: form.service.trim(),
+      description: form.description,
+      profileImage,
+      documents: documentFiles,
     };
 
-    const created = await dispatch(createSecretaryVendor(payload)).unwrap().catch(() => null);
+    const action = editingVendorId
+      ? updateSecretaryVendor({
+          vendorId: editingVendorId,
+          ...payload,
+          removeProfileImage,
+          removeDocumentIds,
+        })
+      : createSecretaryVendor(payload);
+
+    const created = await dispatch(action).unwrap().catch(() => null);
     if (!created) return;
 
     setSelectedCategory(created.category || selectedCategory);
     setShowAddCategory(false);
     setNewCategory('');
-    setForm({ category: created.category || '', name: '', phone: '', email: '', service: '' });
+    setForm({
+      category: created.category || '',
+      name: '',
+      phone: '',
+      email: '',
+      service: '',
+      description: '',
+    });
+    setProfileImage(null);
+    setDocumentFiles([]);
+    setEditingVendorId(null);
+    setRemoveProfileImage(false);
+    setRemoveDocumentIds([]);
     dispatch(fetchVendorCategories());
+  };
+
+  const startEdit = (vendor) => {
+    setEditingVendorId(vendor._id);
+    setSelectedCategory(vendor.category || '');
+    setShowAddCategory(false);
+    setNewCategory('');
+    setForm({
+      category: vendor.category || '',
+      name: vendor.name || '',
+      phone: vendor.phone || '',
+      email: vendor.email || '',
+      service: vendor.service || '',
+      description: vendor.description || '',
+    });
+    setProfileImage(null);
+    setDocumentFiles([]);
+    setRemoveProfileImage(false);
+    setRemoveDocumentIds([]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDelete = async (vendorId) => {
@@ -193,7 +304,9 @@ const SecretaryVendors = () => {
       <div className={`${cardClass} mb-7`}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base">Add vendor</h2>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base">
+              {editingVendorId ? 'Edit vendor' : 'Add vendor'}
+            </h2>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
               Category/type dropdown shows already created categories. You can add a new category too.
             </p>
@@ -298,9 +411,97 @@ const SecretaryVendors = () => {
           </Field>
 
           <div className="md:col-span-2">
+            <Field label="About vendor">
+              <RichTextEditor
+                value={form.description}
+                onChange={(description) => setForm((prev) => ({ ...prev, description }))}
+                placeholder="Write about the vendor, their experience, services and specialties…"
+              />
+            </Field>
+          </div>
+
+          <Field label="Vendor profile photo">
+            <input
+              type="file"
+              accept="image/*"
+              className={inputBase}
+              onChange={(e) => setProfileImage(e.target.files?.[0] || null)}
+              disabled={needsCommunName}
+            />
+            {editingVendorId && (
+              <label className="mt-2 inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={removeProfileImage}
+                  onChange={(e) => setRemoveProfileImage(e.target.checked)}
+                />
+                Remove existing profile photo
+              </label>
+            )}
+          </Field>
+
+          <Field label="Attach documents (images, PDF or other files)">
+            <input
+              type="file"
+              multiple
+              className={inputBase}
+              onChange={(e) => setDocumentFiles(Array.from(e.target.files || []))}
+              disabled={needsCommunName}
+            />
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Maximum 10 files, 50MB per file.
+            </p>
+          </Field>
+
+          {editingVendorId && (
+            <div className="md:col-span-2 rounded-xl border border-purple-100 bg-purple-50/30 p-3">
+              <p className="mb-2 text-xs font-semibold text-[var(--text-primary)]">Existing documents</p>
+              {(vendors.find((vendor) => vendor._id === editingVendorId)?.documents || []).length === 0 ? (
+                <p className="text-xs text-[var(--text-secondary)]">No existing documents.</p>
+              ) : (
+                <div className="space-y-2">
+                  {(vendors.find((vendor) => vendor._id === editingVendorId)?.documents || []).map((document) => (
+                    <label key={document.publicId || document.url} className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={removeDocumentIds.includes(document.publicId || document._id)}
+                        onChange={(e) => {
+                          const id = document.publicId || document._id;
+                          setRemoveDocumentIds((prev) =>
+                            e.target.checked
+                              ? [...prev, id]
+                              : prev.filter((value) => value !== id)
+                          );
+                        }}
+                      />
+                      Remove {document.name || 'Document'}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="md:col-span-2">
+            {editingVendorId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingVendorId(null);
+                  setProfileImage(null);
+                  setDocumentFiles([]);
+                  setRemoveProfileImage(false);
+                  setRemoveDocumentIds([]);
+                  setForm({ category: '', name: '', phone: '', email: '', service: '', description: '' });
+                }}
+                className={`${btnGhost} mr-2`}
+              >
+                Cancel edit
+              </button>
+            )}
             <button type="submit" className={btnPrimary} disabled={vendorCreating || needsCommunName}>
               <Plus className="h-4 w-4" />
-              {vendorCreating ? 'Saving…' : 'Create vendor'}
+              {vendorCreating ? 'Saving…' : editingVendorId ? 'Save changes' : 'Create vendor'}
             </button>
           </div>
         </form>
@@ -373,7 +574,10 @@ const SecretaryVendors = () => {
                     <VendorCard
                       key={v._id}
                       vendor={v}
+                      onView={() => navigate(`/secretary/vendors/${v._id}`, { state: { vendor: v } })}
+                      vendor={v}
                       deleting={vendorDeletingId === v._id}
+                      onEdit={() => startEdit(v)}
                       onDelete={() => handleDelete(v._id)}
                     />
                   ))}

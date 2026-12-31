@@ -356,13 +356,64 @@ export const fetchSecretaryVendors = createAsyncThunk(
 
 export const createSecretaryVendor = createAsyncThunk(
   "secretary/createSecretaryVendor",
-  async ({ category, name, phone, email, service }, { rejectWithValue }) => {
+  async ({ category, name, phone, email, service, description = "", profileImage = null, documents = [] }, { rejectWithValue }) => {
     try {
-      const res = await axios.post(`${API_URL}/api/secretary/vendors`, { category, name, phone, email, service });
+      const formData = new FormData();
+      formData.append("category", category);
+      formData.append("name", name);
+      formData.append("phone", phone);
+      formData.append("email", email);
+      formData.append("service", service);
+      formData.append("description", description);
+      if (profileImage) formData.append("profileImage", profileImage);
+      documents.forEach((file) => formData.append("documents", file));
+      const res = await axios.post(`${API_URL}/api/secretary/vendors`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
       toast.success(res.data?.message || "Vendor created.");
       return res.data?.data?.vendor;
     } catch (err) {
       const message = err.response?.data?.message || "Failed to create vendor";
+      if (shouldToastApiMessage(message, err.response?.status, err.response?.data)) toast.error(message);
+      return rejectWithValue(message);
+    }
+  }
+);
+
+export const updateSecretaryVendor = createAsyncThunk(
+  "secretary/updateSecretaryVendor",
+  async ({
+    vendorId,
+    category,
+    name,
+    phone,
+    email,
+    service,
+    description = "",
+    profileImage = null,
+    removeProfileImage = false,
+    documents = [],
+    removeDocumentIds = [],
+  }, { rejectWithValue }) => {
+    try {
+      const formData = new FormData();
+      formData.append("category", category);
+      formData.append("name", name);
+      formData.append("phone", phone);
+      formData.append("email", email);
+      formData.append("service", service);
+      formData.append("description", description);
+      formData.append("removeProfileImage", String(removeProfileImage));
+      formData.append("removeDocumentIds", JSON.stringify(removeDocumentIds));
+      if (profileImage) formData.append("profileImage", profileImage);
+      documents.forEach((file) => formData.append("documents", file));
+      const res = await axios.put(`${API_URL}/api/secretary/vendors/${vendorId}`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      toast.success(res.data?.message || "Vendor updated.");
+      return res.data?.data?.vendor;
+    } catch (err) {
+      const message = err.response?.data?.message || "Failed to update vendor";
       if (shouldToastApiMessage(message, err.response?.status, err.response?.data)) toast.error(message);
       return rejectWithValue(message);
     }
@@ -971,6 +1022,20 @@ const secretarySlice = createSlice({
         }
       })
       .addCase(createSecretaryVendor.rejected, (state) => {
+        state.vendorCreating = false;
+      })
+      .addCase(updateSecretaryVendor.pending, (state) => {
+        state.vendorCreating = true;
+      })
+      .addCase(updateSecretaryVendor.fulfilled, (state, action) => {
+        state.vendorCreating = false;
+        if (action.payload) {
+          state.vendors = state.vendors.map((vendor) =>
+            vendor._id === action.payload._id ? action.payload : vendor
+          );
+        }
+      })
+      .addCase(updateSecretaryVendor.rejected, (state) => {
         state.vendorCreating = false;
       })
       .addCase(deleteSecretaryVendor.pending, (state, action) => {

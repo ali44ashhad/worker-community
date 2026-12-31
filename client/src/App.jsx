@@ -35,6 +35,7 @@ import UserProtectedRoute from './components/UserProtectedRoute'
 import RequireAuth from './components/RequireAuth'
 import ProviderProtectedRoute from './components/ProviderProtectedRoute'
 import Dashboard from './pages/admin/Dashboard'
+import AdminAnalytics from './pages/admin/AdminAnalytics'
 import UpdateProviders from './pages/admin/UpdateProviders'
 import AdminServices from './pages/admin/AdminServices'
 import AdminReviews from './pages/admin/AdminReviews'
@@ -72,6 +73,7 @@ import PendingApproval from './pages/PendingApproval'
 import CommunityBroadcast from './pages/community/CommunityBroadcast'
 import CommunityEvents from './pages/community/CommunityEvents'
 import CommunityVendors from './pages/community/CommunityVendors'
+import VendorDetail from './pages/community/VendorDetail'
 import CommunityLocalBusinesses from './pages/community/CommunityLocalBusinesses'
 import CommunityLocalBusinessDetail from './pages/community/CommunityLocalBusinessDetail'
 import CommunityEmergencyContacts from './pages/community/CommunityEmergencyContacts'
@@ -88,6 +90,17 @@ import NotFound from './pages/NotFound'
 import Breadcrumb from './components/Breadcrumb'
 import { BreadcrumbProvider } from './context/BreadcrumbContext'
 import PushNotificationPrompt from './components/PushNotificationPrompt'
+import { trackAnalyticsEvent } from './utils/analytics'
+import AdminHomeHelpCategories from './pages/admin/AdminHomeHelpCategories'
+import AdminHomeHelpCategoryDetail from './pages/admin/AdminHomeHelpCategoryDetail'
+import SecretaryHomeHelp from './pages/secretary/SecretaryHomeHelp'
+import CommunityHomeHelp from './pages/community/CommunityHomeHelp'
+import CommunityHomeHelpDetail from './pages/community/CommunityHomeHelpDetail'
+import AdminDoctorSpecializations from './pages/admin/AdminDoctorSpecializations'
+import AdminDoctorSpecializationDetail from './pages/admin/AdminDoctorSpecializationDetail'
+import SecretaryDoctors from './pages/secretary/SecretaryDoctors'
+import CommunityDoctors from './pages/community/CommunityDoctors'
+import CommunityDoctorDetail from './pages/community/CommunityDoctorDetail'
 
 const App = () => {
 
@@ -100,6 +113,37 @@ const App = () => {
   useEffect(() => {
     dispatch(checkAuth())
   }, [dispatch])
+
+  useEffect(() => {
+    const sessionStartedKey = 'commun.analytics.sessionStarted';
+    let started = false;
+    try {
+      started = window.sessionStorage.getItem(sessionStartedKey) === 'true';
+    } catch {
+      started = false;
+    }
+
+    if (!started) {
+      trackAnalyticsEvent({
+        eventType: 'session_start',
+        route: location.pathname + location.search,
+        source: 'web',
+      });
+      try {
+        window.sessionStorage.setItem(sessionStartedKey, 'true');
+      } catch {
+        // Continue without persistent session marker.
+      }
+    }
+
+    trackAnalyticsEvent({
+      eventType: 'page_view',
+      route: location.pathname + location.search,
+      source: 'web',
+      communityCommunName:
+        user?.communityCommunName || user?.communName || '',
+    });
+  }, [location.pathname, location.search, user?.communityCommunName, user?.communName])
 
   useEffect(() => {
     const approved = !user || (user.accountStatus || 'approved') === 'approved';
@@ -131,6 +175,8 @@ const App = () => {
     '/community/become-provider',
     '/community/services',
     '/community/vendors',
+    '/community/home-help',
+    '/community/doctors',
     '/community/local-businesses',
     '/community/emergency-contacts',
     '/community/directory',
@@ -321,6 +367,76 @@ const App = () => {
           }
         />
         <Route
+          path='/community/vendors/profile/:vendorId'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <VendorDetail />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
+          path='/community/home-help'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <CommunityHomeHelp />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
+          path='/community/home-help/:category'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <CommunityHomeHelp />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
+          path='/community/home-help/profile/:profileId'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <CommunityHomeHelpDetail />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
+          path='/community/doctors'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <CommunityDoctors />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
+          path='/community/doctors/:specialization'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <CommunityDoctors />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
+          path='/community/doctors/profile/:doctorId'
+          element={
+            <MemberProtectedRoute>
+              <ProviderAwareLayout>
+                <CommunityDoctorDetail />
+              </ProviderAwareLayout>
+            </MemberProtectedRoute>
+          }
+        />
+        <Route
           path='/community/local-businesses'
           element={
             <MemberProtectedRoute>
@@ -402,6 +518,7 @@ const App = () => {
         >
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="providers" element={<UpdateProviders />} />
           <Route path="services" element={<AdminServices />} />
           <Route path="reviews" element={<AdminReviews />} />
@@ -412,6 +529,12 @@ const App = () => {
           <Route path="provider-clicks" element={<ProviderClicks />} />
           <Route path="categories" element={<CategoryManagement />} />
           <Route path="business-categories" element={<AdminBusinessCategories />} />
+          <Route path="home-help-categories" element={<AdminHomeHelpCategories />} />
+          <Route path="home-help-categories/:categoryId" element={<AdminHomeHelpCategoryDetail />} />
+          <Route path="home-help-profiles/:profileId" element={<CommunityHomeHelpDetail adminMode />} />
+          <Route path="doctor-specializations" element={<AdminDoctorSpecializations />} />
+          <Route path="doctor-specializations/:specializationId" element={<AdminDoctorSpecializationDetail />} />
+          <Route path="doctors/:doctorId" element={<CommunityDoctorDetail adminMode />} />
           <Route path="users" element={<UserManagement />} />
           <Route path="secretaries" element={<SecretaryManagement />} />
           <Route path="communities" element={<CommunityMgmt />} />
@@ -434,6 +557,11 @@ const App = () => {
             <Route path="local-businesses/add" element={<SecretaryLocalBusinessForm />} />
             <Route path="local-businesses/:businessId/edit" element={<SecretaryLocalBusinessForm />} />
             <Route path="vendors" element={<SecretaryVendors />} />
+            <Route path="vendors/:vendorId" element={<VendorDetail secretaryMode />} />
+            <Route path="home-help" element={<SecretaryHomeHelp />} />
+            <Route path="home-help/:profileId" element={<CommunityHomeHelpDetail secretaryMode />} />
+            <Route path="doctors" element={<SecretaryDoctors />} />
+            <Route path="doctors/:doctorId" element={<CommunityDoctorDetail secretaryMode />} />
             <Route path="emergency-contacts" element={<SecretaryContacts />} />
             <Route path="wishlist" element={<Cart />} />
             <Route
